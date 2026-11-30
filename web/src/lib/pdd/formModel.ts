@@ -79,6 +79,18 @@ export function autoFormValues(facts: FormFacts): Record<string, string> {
   return out;
 }
 
+/**
+ * Rebeka's text without what a removed [NEEDS: …] note leaves behind ("register. ."); with no letter or digit
+ * left it is no value at all.
+ */
+function tidyText(text: string): string | null {
+  const tidy = text
+    .replace(/[ \t]+([.,;:])/g, "$1")
+    .replace(/([.,;:])\.+(?=\s|$)/g, "$1")
+    .trim();
+  return /[\p{L}\p{N}]/u.test(tidy) ? tidy : null;
+}
+
 /** What goes into the document: a saved value wins (a person's blank included), otherwise the system's own. */
 export function effectiveValues(
   fields: FormField[],
@@ -88,9 +100,11 @@ export function effectiveValues(
   const out: Record<string, string> = {};
   for (const f of fields) {
     const s = saved.get(f.id);
+    const mine = s && s.by === FORM_AGENT;
+    const savedValue = mine && f.kind === "text" && s.value ? tidyText(s.value) : s?.value;
     // Rebeka's empty answer does not blank a value the system knows; a person's does.
-    const useSaved = s && (s.value?.trim() || s.by !== FORM_AGENT);
-    const value = useSaved ? s.value : auto[f.id];
+    const useSaved = s && (savedValue?.trim() || !mine);
+    const value = useSaved ? savedValue : auto[f.id];
     if (value?.trim()) out[f.id] = value;
   }
   return out;
@@ -137,7 +151,7 @@ function cleanText(value: unknown): string | null {
     .replace(/\[NEEDS:[^\]]*\]/g, "")
     .replace(/\*\*/g, "")
     .trim();
-  return !text || BLANK.test(text) ? null : text;
+  return !text || BLANK.test(text) ? null : tidyText(text);
 }
 
 function readCell(field: FormField, value: unknown): string | null {

@@ -80,3 +80,11 @@ test("system data fills dates, the proponent, the VM0042 constants and the proje
   assert.equal(auto["t16.r6c1"], "20");
   assert.equal(auto["t16.r7c1"], "50");
 });
+
+test("punctuation left behind by a removed note is not a value", () => {
+  const field = { id: "a", sectionIndex: 1, label: "Outcome", fill: "ai", kind: "text" } as const;
+  assert.equal(parseFormAnswer('{"a": "[NEEDS: the outcome]."}', [field])[0].value, null);
+  assert.equal(parseFormAnswer('{"a": "A register is planned. [NEEDS: date]."}', [field])[0].value, "A register is planned.");
+  const saved = new Map([["a", { value: ".", by: "rebeka", at: "2026-11-30" }]]);
+  assert.deepEqual(effectiveValues([field], saved, {}), {});
+});
