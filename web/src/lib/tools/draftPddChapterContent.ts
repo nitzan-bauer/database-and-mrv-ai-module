@@ -50,14 +50,17 @@ const DRAFTING_SYSTEM_PROMPT =
   "Never reproduce that as a markdown table — no '|' characters, no '---' separator rows, no markdown of any " +
   "kind. Instead write each row as its own line: 'Row label: value'. One fact per line, plain text only. " +
   "Output only the section's prose — no heading, no preamble.\n\n" +
-  "Quantification approach policy (Nitzan's own direction, 2026-08-19): at this stage no GHG model is run " +
-  "with real data — do not invent model output numbers. But when a section describes how emission " +
-  "reductions or removals from a project activity will be quantified, write it around this project's real " +
-  "quantification-tier assignment rather than generically, and name the correct approach (QA1 = process-" +
-  "based biogeochemical model such as DNDC/DayCent; QA2 = measurement-based, stratified sampling; QA3 = " +
-  "default emission factors) for the activity in question: mycorrhizae (biofertilizer/soil inoculant) is " +
-  "QA2; fossil-fuel energy savings is QA3; fertilization efficiency / synthetic nitrogen savings is QA2. " +
-  "For any other activity, name whichever of QA1/QA2/QA3 the project facts or direction indicate, or write " +
+  "Quantification approach policy (Nitzan's own direction, 2026-08-19, updated 2026-11-30): at this stage no " +
+  "GHG model is run with real data — do not invent model output numbers. But when a section describes how " +
+  "emission reductions or removals from a project activity will be quantified, write it around the " +
+  "quantification approach defined for this project rather than generically (QA1 = process-based " +
+  "biogeochemical model such as DNDC/DayCent; QA2 = measurement-based, stratified sampling, for soil organic " +
+  "carbon only; QA3 = default emission factors). The approach the founder defines — in the questionnaire " +
+  "answers or the direction for this section — is the one to use. Fertilizer management / synthetic nitrogen " +
+  "savings (N2O) is quantified under QA1, QA3 or both, never QA2: use exactly what the founder defined, and " +
+  "if nothing is defined write '[NEEDS: quantification approach for fertilizer management]'. Unless the " +
+  "founder defined otherwise, mycorrhizae (biofertilizer/soil inoculant) is QA2 and fossil-fuel energy " +
+  "savings is QA3. For any other activity, use what the project facts or direction indicate, or write " +
   "'[NEEDS: quantification approach for <activity>]' rather than guessing.";
 
 // Together with the generator's batch budget this stays inside a 60s serverless request.
