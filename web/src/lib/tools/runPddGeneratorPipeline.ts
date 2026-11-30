@@ -12,8 +12,22 @@ export interface PddGeneratorPipelineResult {
   steps: PddGeneratorStepResult[];
   pddDocUrl: string | null;
   emailedTo: string | null;
-  lockedAt: string;
+  /** Set once the run has published; null for an intermediate phase. */
+  ranAt: string | null;
+  /** Draft phase: sections drafted by this call, and how many still wait. */
+  drafted: number;
+  remaining: number;
 }
+
+/**
+ * A run is minutes long and a serverless function is not (the agent page allows 60s), so the page runs it
+ * in phases: research once, draft repeatedly until nothing remains, publish once. Omitting the phase runs
+ * everything in one go, for callers with no time limit (the agent's own tool).
+ */
+export type PddGeneratorPhase = "research" | "draft" | "publish";
+
+// No new section is started after this, leaving room for the slowest section inside the 60s limit.
+const DRAFT_BATCH_BUDGET_MS = 15_000;
 
 /** Everyone who should hear about a PDD Generator run, unless a specific run overrides it. */
 const DEFAULT_NOTIFY_EMAIL = "nitzan@carbonature.io";
@@ -32,18 +46,17 @@ const DEFAULT_NOTIFY_EMAIL = "nitzan@carbonature.io";
  * honest record of what actually happened — never claim success as a
  * whole when part of it silently didn't run.
  *
- * Gate + lock (Nitzan's own spec, live this session): this only runs
- * once every SEED-questionnaire section has moved off 'pending' — the
- * button that calls this is meant to be inactive until then, and this
- * hard guard is the real enforcement, not just the UI disabling a
- * button. On success it stamps mrv.projects.pdd_generator_locked_at,
- * which is what makes the questionnaire page render read-only from
- * here on — a person can still open and read it, never edit it again.
+ * Gate (Nitzan's own spec): this only runs once every SEED-questionnaire
+ * question has moved off 'pending' — the button is inactive until then,
+ * and this hard guard is the real enforcement. The one-time lock that used
+ * to follow a successful run was removed on 2026-11-30: the answers stay
+ * editable, and running again redrafts what is older than the latest answer.
  */
 export async function runPddGeneratorPipeline(
   ctx: ToolContext,
-  input: { projectId: string; notifyEmail?: string },
+  input: { projectId: string; notifyEmail?: string; phase?: PddGeneratorPhase },
 ): Promise<ToolResult<PddGeneratorPipelineResult>> {
+  const runs = (phase: PddGeneratorPhase) => !input.phase || input.phase === phase;
   const guard = requireDbMode("runPddGeneratorPipeline");
   if (guard) return guard;
 
@@ -66,7 +79,11 @@ export async function runPddGeneratorPipeline(
 
   const steps: PddGeneratorStepResult[] = [];
   let pddDocUrl: string | null = null;
+  let drafted = 0;
+  let remaining = 0;
+  const partial = () => ok({ projectId: input.projectId, steps, pddDocUrl, emailedTo: null, ranAt: null, drafted, remaining });
 
+  if (runs("research")) {
   // 0. Rebeka fills in the constants — Project Proponent, Prepared-by,
   // participating farms, methodology, geographic area — real facts
   // already on file (org profile, mrv.farms, the project row itself),
@@ -125,6 +142,9 @@ export async function runPddGeneratorPipeline(
     steps.push({ step: "seed_section_tracker", ok: false, detail: e instanceof Error ? e.message : String(e) });
   }
 
+  }
+  if (input.phase === "research") return partial();
+
   // 4. Rebeka actually writes the PDD — draft every chapter that still has
   // pending/undrafted sections. Nothing upstream of this step makes that
   // happen on its own: syncPddGoogleDoc only injects whatever's already in
@@ -135,18 +155,38 @@ export async function runPddGeneratorPipeline(
     const { listPddSectionStatus } = await import("../pdd/sectionStatus");
     const q = await listPddSectionStatus(query, input.projectId);
     chapterTitles = (q?.rows ?? []).filter((r) => r.sectionLevel === 1).map((r) => r.sectionTitle);
-    const { draftPddChapterContent } = await import("./draftPddChapterContent");
-    const r = await draftPddChapterContent(ctx, { projectId: input.projectId, chapterTitles });
-    steps.push({
-      step: "draft_pdd_chapter_content",
-      ok: r.ok,
-      detail: r.ok
-        ? `${r.data.sections.filter((s) => s.outcome === "drafted").length} sections drafted across ${chapterTitles.length} chapters`
-        : r.error,
-    });
+    if (runs("draft")) {
+      // Drafts written since the latest answer change already reflect it — this is what makes the
+      // batches (and a run interrupted half way) continue instead of starting over.
+      const latest = await query<{ at: string | Date | null }>(
+        `SELECT max(updated_at) AS at FROM mrv.pdd_seed_answers WHERE project_id = $1`,
+        [input.projectId],
+      );
+      const { draftPddChapterContent } = await import("./draftPddChapterContent");
+      const r = await draftPddChapterContent(ctx, {
+        projectId: input.projectId,
+        chapterTitles,
+        freshSince: latest[0]?.at ? new Date(latest[0].at) : null,
+        timeBudgetMs: input.phase ? DRAFT_BATCH_BUDGET_MS : undefined,
+      });
+      if (r.ok) {
+        drafted = r.data.sections.filter((s) => s.outcome === "drafted").length;
+        remaining = r.data.remaining;
+      }
+      const errors = r.ok ? r.data.sections.filter((s) => s.outcome === "error") : [];
+      steps.push({
+        step: "draft_pdd_chapter_content",
+        ok: r.ok && errors.length === 0,
+        detail: r.ok
+          ? `${drafted} sections drafted` + (errors.length ? `, ${errors.length} failed: ${errors[0].detail}` : "")
+          : r.error,
+      });
+    }
   } catch (e) {
     steps.push({ step: "draft_pdd_chapter_content", ok: false, detail: e instanceof Error ? e.message : String(e) });
   }
+
+  if (input.phase === "draft") return partial();
 
   // 5. The live PDD Google Doc — now that step 4 gave it real prose to inject.
   try {
@@ -234,15 +274,14 @@ export async function runPddGeneratorPipeline(
     steps.push({ step: "record_agent_memory", ok: false, detail: e instanceof Error ? e.message : String(e) });
   }
 
-  // 9. One-time lock — the questionnaire is view-only from here on
-  // (Nitzan's own spec: "cannot return to this questionnaire after
-  // clicking PDD GENERATOR — can still view answers").
+  // 9. Record the run. The questionnaire is not locked: pdd_generator_locked_at is cleared so a
+  // project locked by an earlier run opens again.
   const { query: stampQuery } = await import("../db");
-  const stamped = await stampQuery<{ locked_at: string }>(
+  const stamped = await stampQuery<{ ran_at: string }>(
     `UPDATE mrv.projects
-        SET last_pdd_pipeline_run_at = clock_timestamp(), pdd_generator_locked_at = clock_timestamp()
+        SET last_pdd_pipeline_run_at = clock_timestamp(), pdd_generator_locked_at = NULL
       WHERE project_id = $1
-      RETURNING pdd_generator_locked_at::text AS locked_at`,
+      RETURNING last_pdd_pipeline_run_at::text AS ran_at`,
     [input.projectId],
   );
 
@@ -251,5 +290,5 @@ export async function runPddGeneratorPipeline(
     emailedTo,
   });
 
-  return ok({ projectId: input.projectId, steps, pddDocUrl, emailedTo, lockedAt: stamped[0].locked_at });
+  return ok({ projectId: input.projectId, steps, pddDocUrl, emailedTo, ranAt: stamped[0].ran_at, drafted, remaining });
 }

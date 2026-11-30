@@ -1,5 +1,6 @@
 import "server-only";
 import { audit, checkPolicy, fail, ok, requireDbMode, type ToolContext, type ToolResult } from "./context";
+import { commentAfterApprovalChange } from "../pdd/draftPlan";
 
 export interface UpdatedPddSectionStatus {
   statusId: string;
@@ -92,10 +93,32 @@ export async function updatePddSectionStatus(
     sets.push(`dev_approved = $${++i}`);
     values.push(input.devApproved);
   }
+  const { query } = await import("../db");
+
+  // Withdrawing an approval must get the section redrafted on the next run (see commentAfterApprovalChange).
+  // Skipped when this call carries its own comment. input.reviewComment stays untouched, so the note is
+  // recorded as a 'rejected' signal below, not as a correction the founder wrote.
+  if (input.devApproved !== undefined && input.reviewComment === undefined) {
+    const previous = await query<{ dev_approved: boolean; review_comment: string | null }>(
+      `SELECT dev_approved, review_comment FROM mrv.pdd_section_status
+        WHERE project_id = $1 AND template_id = $2 AND section_index = $3`,
+      [input.projectId, input.templateId, input.sectionIndex],
+    );
+    const comment = previous.length
+      ? commentAfterApprovalChange(
+          { devApproved: previous[0].dev_approved, reviewComment: previous[0].review_comment },
+          input.devApproved,
+        )
+      : undefined;
+    if (comment !== undefined) {
+      sets.push(`review_comment = $${++i}`);
+      values.push(comment);
+    }
+  }
+
   sets.push(`updated_by = $${++i}`);
   values.push(ctx.actor);
 
-  const { query } = await import("../db");
   const rows = await query<{
     status_id: string;
     status: "pending" | "answered" | "skipped" | "drafted";

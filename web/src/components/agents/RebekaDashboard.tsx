@@ -3,14 +3,14 @@ import type { ToolResult } from "@/lib/tools/context";
 import type { ProjectStatus } from "@/lib/tools/submitProjectStatus";
 import type { SubmittedProjectStatus } from "@/lib/tools/submitProjectStatus";
 import type { UpdatedPddSeedAnswer } from "@/lib/tools/updatePddSeedAnswer";
-import type { PddGeneratorPipelineResult } from "@/lib/tools/runPddGeneratorPipeline";
+import type { PddGeneratorPhase, PddGeneratorPipelineResult } from "@/lib/tools/runPddGeneratorPipeline";
 import { ChapterReadinessBars } from "./ChapterReadinessBars";
 import { ReadinessGauge } from "./ReadinessGauge";
 import { SeedQuestionnaireBlock } from "./SeedQuestionnaireBlock";
 import { ProjectStatusPanel } from "./ProjectStatusPanel";
 
 type SaveAnswerAction = (input: { projectId: string; questionKey: string; answerText: string }) => Promise<ToolResult<UpdatedPddSeedAnswer>>;
-type RunGeneratorAction = (input: { projectId: string }) => Promise<ToolResult<PddGeneratorPipelineResult>>;
+type RunGeneratorAction = (input: { projectId: string; phase: PddGeneratorPhase }) => Promise<ToolResult<PddGeneratorPipelineResult>>;
 type SubmitStatusAction = (input: { projectId: string; status: ProjectStatus }) => Promise<ToolResult<SubmittedProjectStatus>>;
 
 /**
@@ -25,14 +25,14 @@ type SubmitStatusAction = (input: { projectId: string; status: ProjectStatus }) 
 export async function RebekaDashboard({
   projectId,
   currentStatus,
-  pddGeneratorLockedAt,
+  pddLastRunAt,
   saveAnswerAction,
   runGeneratorAction,
   submitStatusAction,
 }: {
   projectId: string;
   currentStatus: ProjectStatus;
-  pddGeneratorLockedAt: string | null;
+  pddLastRunAt: string | null;
   saveAnswerAction: SaveAnswerAction;
   runGeneratorAction: RunGeneratorAction;
   submitStatusAction: SubmitStatusAction;
@@ -97,7 +97,7 @@ export async function RebekaDashboard({
           rows={seedState.rows}
           autoFacts={seedState.autoFacts}
           pendingCount={seedState.pendingCount}
-          lockedAt={pddGeneratorLockedAt}
+          lastRunAt={pddLastRunAt}
           saveAnswerAction={saveAnswerAction}
           runGeneratorAction={runGeneratorAction}
         />

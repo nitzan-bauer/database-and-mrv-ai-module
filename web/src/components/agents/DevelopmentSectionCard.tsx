@@ -107,8 +107,10 @@ export function DevelopmentSectionCard({
   function toggleApproved() {
     const next = !devApproved;
     start(async () => {
-      await action({ projectId, templateId, sectionIndex, devApproved: next });
+      const res = await action({ projectId, templateId, sectionIndex, devApproved: next });
       setDevApproved(next);
+      // Withdrawing an approval leaves a redraft note server-side; show it (unless something unsaved is typed).
+      if (res.ok && savedComment) setReviewComment(res.data.reviewComment ?? "");
     });
   }
 

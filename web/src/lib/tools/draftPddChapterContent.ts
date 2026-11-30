@@ -1,6 +1,7 @@
 import "server-only";
 import { audit, checkPolicy, fail, ok, requireDbMode, type ToolContext, type ToolResult } from "./context";
 import { structuredFieldsForSection, proposeStructuredFieldValue } from "../pdd/structuredFields";
+import { formatSeedAnswersBlock, needsDraft } from "../pdd/draftPlan";
 
 interface TemplateSection {
   level: number;
@@ -11,7 +12,7 @@ interface TemplateSection {
 export interface DraftedSectionOutcome {
   sectionIndex: number;
   sectionTitle: string;
-  outcome: "drafted" | "kept_answered" | "kept_skipped" | "no_guidance" | "error";
+  outcome: "drafted" | "kept_answered" | "kept_skipped" | "kept_current" | "no_guidance" | "error";
   detail?: string;
 }
 
@@ -31,6 +32,8 @@ export interface DraftPddChapterContentResult {
   chapterReadiness: ChapterDraftReadiness[];
   followUpQuestions: string | null;
   modelProviderId: string;
+  /** Sections still waiting for a draft because the time budget or section cap was reached. */
+  remaining: number;
 }
 
 const DRAFTING_SYSTEM_PROMPT =
@@ -57,6 +60,9 @@ const DRAFTING_SYSTEM_PROMPT =
   "For any other activity, name whichever of QA1/QA2/QA3 the project facts or direction indicate, or write " +
   "'[NEEDS: quantification approach for <activity>]' rather than guessing.";
 
+// Together with the generator's batch budget this stays inside a 60s serverless request.
+const SECTION_TIMEOUT_MS = 38_000;
+
 const FOLLOWUP_SYSTEM_PROMPT =
   "You are Rebeka. You just drafted several PDD sections and some remain pending because no direction was " +
   "given for them. Pick exactly 3 of the pending sections whose answers would be short, factual, and quick " +
@@ -79,8 +85,18 @@ const FOLLOWUP_SYSTEM_PROMPT =
  */
 export async function draftPddChapterContent(
   ctx: ToolContext,
-  input: { projectId: string; chapterTitles: string[]; maxSections?: number; onlySectionIndices?: number[] },
+  input: {
+    projectId: string;
+    chapterTitles: string[];
+    maxSections?: number;
+    onlySectionIndices?: number[];
+    /** Stop starting new sections after this long — for callers inside a serverless time limit. */
+    timeBudgetMs?: number;
+    /** Drafts written after this moment are already current and are not redrafted. */
+    freshSince?: Date | null;
+  },
 ): Promise<ToolResult<DraftPddChapterContentResult>> {
+  const startedAt = Date.now();
   const guard = requireDbMode("draftPddChapterContent");
   if (guard) return guard;
 
@@ -206,6 +222,11 @@ export async function draftPddChapterContent(
     excludedFarmsNote +
     orgProfileFacts;
 
+  // The founder's SEED questionnaire answers. Until 2026-11-30 these only gated the Generator and never
+  // reached a section's prompt, so updating an answer changed nothing in the PDD.
+  const { listSeedAnswers } = await import("../pdd/seedAnswers");
+  const seedBlock = formatSeedAnswersBlock((await listSeedAnswers(query, input.projectId)).rows);
+
   // [startIndex, endIndex) per requested chapter — computed once, reused
   // for both the drafting pass below and the follow-up-questions pass.
   const chapterRanges: Array<{ title: string; start: number; end: number }> = [];
@@ -235,6 +256,13 @@ export async function draftPddChapterContent(
   // simply left 'pending', unchanged, for the next call to pick up.
   const maxSections = input.maxSections;
   let draftedThisCall = 0;
+  let attempted = 0;
+  const wanted = (row: (typeof result.rows)[number]) =>
+    (!input.onlySectionIndices || input.onlySectionIndices.includes(row.sectionIndex)) &&
+    needsDraft(row, Boolean(structure[row.sectionIndex]?.body?.trim()), input.freshSince);
+  const eligible = result.rows.filter(
+    (row) => chapterRanges.some((c) => c.start !== -1 && row.sectionIndex >= c.start && row.sectionIndex < c.end) && wanted(row),
+  ).length;
 
   outer: for (const range of chapterRanges) {
     if (range.start === -1) {
@@ -276,6 +304,7 @@ export async function draftPddChapterContent(
       }
 
       if (maxSections !== undefined && draftedThisCall >= maxSections) break outer;
+      if (input.timeBudgetMs !== undefined && Date.now() - startedAt >= input.timeBudgetMs) break outer;
 
       if (row.status === "answered") {
         sections.push({ sectionIndex: row.sectionIndex, sectionTitle: row.sectionTitle, outcome: "kept_answered" });
@@ -291,6 +320,12 @@ export async function draftPddChapterContent(
         sections.push({ sectionIndex: row.sectionIndex, sectionTitle: row.sectionTitle, outcome: "no_guidance" });
         continue;
       }
+
+      if (!needsDraft(row, true, input.freshSince)) {
+        sections.push({ sectionIndex: row.sectionIndex, sectionTitle: row.sectionTitle, outcome: "kept_current" });
+        continue;
+      }
+      attempted++;
 
       let excerptBlock = "";
       try {
@@ -330,13 +365,23 @@ export async function draftPddChapterContent(
         `Verra's own guidance for this section:\n${guidance}\n\n` +
         `Project facts:\n${projectFacts}` +
         (direction ? `\n\nDirection from the founder (raw, not final wording — write proper prose from this):\n${direction}` : "") +
+        seedBlock +
         reviewBlock +
         excerptBlock +
         lessonsBlock +
         sectionReference;
 
       try {
-        const resp = await provider.complete({ system: DRAFTING_SYSTEM_PROMPT, userMessage, tools: [] });
+        // With the questionnaire answers in the prompt the default 15s cut sections off, and the model's own
+        // thinking used up the default length, ending drafts mid-sentence.
+        const resp = await provider.complete({
+          system: DRAFTING_SYSTEM_PROMPT,
+          userMessage,
+          tools: [],
+          noThinking: true,
+          maxTokens: 4096,
+          timeoutMs: SECTION_TIMEOUT_MS,
+        });
         const text = resp.kind === "text" ? resp.text.trim() : "";
         if (!text) {
           sections.push({ sectionIndex: row.sectionIndex, sectionTitle: row.sectionTitle, outcome: "error", detail: "empty model response" });
@@ -382,11 +427,14 @@ export async function draftPddChapterContent(
       draftReadinessPct: c.total ? Math.round(((c.answered + c.drafted) / c.total) * 100) : 0,
     }));
 
+  const remaining = Math.max(0, eligible - attempted);
+
   let followUpQuestions: string | null = null;
   const pendingCandidates = (refreshed?.rows ?? []).filter(
     (r) => r.status === "pending" && chapterRanges.some((c) => r.sectionIndex >= c.start && r.sectionIndex < c.end),
   );
-  if (pendingCandidates.length) {
+  // Not on a partial pass: the sections it did not reach would be listed as "no direction given".
+  if (pendingCandidates.length && remaining === 0 && input.timeBudgetMs === undefined) {
     const listText = pendingCandidates
       .map((r) => `- "${r.sectionTitle}": ${structure[r.sectionIndex]?.body?.trim()?.slice(0, 300) || "(no guidance text)"}`)
       .join("\n");
@@ -430,5 +478,6 @@ export async function draftPddChapterContent(
     chapterReadiness,
     followUpQuestions,
     modelProviderId: provider.id,
+    remaining,
   });
 }

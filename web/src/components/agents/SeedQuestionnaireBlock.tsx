@@ -5,20 +5,18 @@ import type { ToolResult } from "@/lib/tools/context";
 import type { SeedAnswerRow, SeedAutoFact } from "@/lib/pdd/seedAnswers";
 import type { UpdatedPddSeedAnswer } from "@/lib/tools/updatePddSeedAnswer";
 import { PddGeneratorPanel } from "./PddGeneratorPanel";
-import type { PddGeneratorPipelineResult } from "@/lib/tools/runPddGeneratorPipeline";
+import type { PddGeneratorPhase, PddGeneratorPipelineResult } from "@/lib/tools/runPddGeneratorPipeline";
 
 type SaveAnswerAction = (input: { projectId: string; questionKey: string; answerText: string }) => Promise<ToolResult<UpdatedPddSeedAnswer>>;
-type RunGeneratorAction = (input: { projectId: string }) => Promise<ToolResult<PddGeneratorPipelineResult>>;
+type RunGeneratorAction = (input: { projectId: string; phase: PddGeneratorPhase }) => Promise<ToolResult<PddGeneratorPipelineResult>>;
 
 function OneAnswer({
   projectId,
   row,
-  readOnly,
   action,
 }: {
   projectId: string;
   row: SeedAnswerRow;
-  readOnly: boolean;
   action: SaveAnswerAction;
 }) {
   const [text, setText] = useState(row.answerText ?? "");
@@ -53,18 +51,16 @@ function OneAnswer({
       ) : (
         <textarea
           value={text}
-          readOnly={readOnly}
           onChange={(e) => {
-            if (readOnly) return;
             setText(e.target.value);
             setSaved(false);
           }}
           onBlur={() => {
-            if (!readOnly && !saved) save();
+            if (!saved) save();
           }}
           placeholder="Your answer…"
           rows={1}
-          className={"mt-1 w-full rounded-md border border-line p-1.5 text-[12px] " + (readOnly ? "cursor-default bg-cream/40 opacity-70" : "bg-white")}
+          className="mt-1 w-full rounded-md border border-line bg-white p-1.5 text-[12px]"
         />
       )}
     </div>
@@ -85,7 +81,7 @@ export function SeedQuestionnaireBlock({
   rows,
   autoFacts,
   pendingCount,
-  lockedAt,
+  lastRunAt,
   defaultOpen = false,
   saveAnswerAction,
   runGeneratorAction,
@@ -95,13 +91,12 @@ export function SeedQuestionnaireBlock({
   rows: SeedAnswerRow[];
   autoFacts: SeedAutoFact[];
   pendingCount: number;
-  lockedAt: string | null;
+  lastRunAt: string | null;
   defaultOpen?: boolean;
   saveAnswerAction: SaveAnswerAction;
   runGeneratorAction: RunGeneratorAction;
 }) {
   const [open, setOpen] = useState(defaultOpen);
-  const readOnly = Boolean(lockedAt);
   const title = projectName ? `PDD Questionnaire for "${projectName}"` : "PDD Questionnaire";
 
   return (
@@ -137,11 +132,11 @@ export function SeedQuestionnaireBlock({
 
           <div>
             {rows.map((row) => (
-              <OneAnswer key={row.questionKey} projectId={projectId} row={row} readOnly={readOnly} action={saveAnswerAction} />
+              <OneAnswer key={row.questionKey} projectId={projectId} row={row} action={saveAnswerAction} />
             ))}
           </div>
 
-          <PddGeneratorPanel projectId={projectId} pendingCount={pendingCount} lockedAt={lockedAt} action={runGeneratorAction} />
+          <PddGeneratorPanel projectId={projectId} pendingCount={pendingCount} lastRunAt={lastRunAt} action={runGeneratorAction} />
         </div>
       )}
     </div>

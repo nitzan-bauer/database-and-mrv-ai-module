@@ -6,7 +6,7 @@ import type { AgentTaskResult } from "@/lib/agent/runAgentTask";
 import type { ToolResult } from "@/lib/tools/context";
 import type { ProjectStatus, SubmittedProjectStatus } from "@/lib/tools/submitProjectStatus";
 import type { UpdatedPddSeedAnswer } from "@/lib/tools/updatePddSeedAnswer";
-import type { PddGeneratorPipelineResult } from "@/lib/tools/runPddGeneratorPipeline";
+import type { PddGeneratorPhase, PddGeneratorPipelineResult } from "@/lib/tools/runPddGeneratorPipeline";
 import { ProjectSwitcher } from "@/components/agents/ProjectSwitcher";
 import { SingleAgentHeader } from "@/components/agents/SingleAgentHeader";
 import { RebekaDashboard } from "@/components/agents/RebekaDashboard";
@@ -37,7 +37,10 @@ async function updateSeedAnswerAction(input: {
 }
 
 /** Run the full PDD Generator pipeline as the signed-in person. */
-async function runPddGeneratorAction(input: { projectId: string }): Promise<ToolResult<PddGeneratorPipelineResult>> {
+async function runPddGeneratorAction(input: {
+  projectId: string;
+  phase: PddGeneratorPhase;
+}): Promise<ToolResult<PddGeneratorPipelineResult>> {
   "use server";
   const session = await auth().catch(() => null);
   const { runPddGeneratorPipeline } = await import("@/lib/tools/runPddGeneratorPipeline");
@@ -158,7 +161,7 @@ export default async function AgentDetailPage({
         <RebekaDashboard
           projectId={project.projectId}
           currentStatus={project.status}
-          pddGeneratorLockedAt={project.pddGeneratorLockedAt}
+          pddLastRunAt={project.lastPddPipelineRunAt}
           saveAnswerAction={updateSeedAnswerAction}
           runGeneratorAction={runPddGeneratorAction}
           submitStatusAction={submitProjectStatusAction}
