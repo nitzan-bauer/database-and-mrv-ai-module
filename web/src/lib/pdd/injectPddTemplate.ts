@@ -2,6 +2,7 @@ import "server-only";
 import { readZip } from "../ingest/zip";
 import { createZip } from "../kml/zipWriter";
 import { SECTION_STRUCTURED_FIELDS, type StructuredFieldDef } from "./structuredFields";
+import { sectionHeadingTitle, setCheckboxById, TEMPLATE_CHECKBOXES } from "./templateXml";
 
 /**
  * Fill in the REAL Verra template file — not a document rebuilt from
@@ -210,9 +211,8 @@ function fillParagraphsXml(fill: SectionFill | undefined): string {
 
 /**
  * Real values written straight into a kept table's own placeholder text
- * — "DD-MMM-YYYY" becomes the real date, an unchecked ☐ becomes ☒ —
- * instead of only ever appended as separate prose after an unfilled
- * table. Confirmed live as the second half of the same complaint: tables
+ * — "DD-MMM-YYYY" becomes the real date — instead of only ever appended
+ * as separate prose after an unfilled table. Confirmed live as the second half of the same complaint: tables
  * no longer vanish, but were still showing Verra's own placeholders with
  * the real answer sitting oddly beside them. Scoped per sectionIndex and
  * applied with a plain, non-global .replace() (first match only) — each
@@ -229,12 +229,7 @@ function applyTableCellFixes(chunk: string, sectionIndex: number, coverPage: Cov
     case 14: // Initial Crediting Period Start Date
       return chunk.replace(/DD-MMM-YYYY/, escaped);
     case 15: // Project Crediting Period
-      return chunk
-        .replace(/☐(\s*20)/, "☒$1") // "20–100 years" checked, not "Five years"
-        .replace(/DD-MMM-YYYY/, escaped)
-        .replace(/DD-MMM-YYYY/, escapedEnd);
-    case 16: // Project Scale
-      return chunk.replace(/☐(\s*≤300)/, "☒$1"); // "≤300,000 tCO2e/year (project)" checked
+      return chunk.replace(/DD-MMM-YYYY/, escaped).replace(/DD-MMM-YYYY/, escapedEnd);
     default:
       return chunk;
   }
@@ -345,31 +340,6 @@ function flipSecondCheckboxAfterAnchor(xml: string, anchorText: string, checkedG
   if (!second) return xml;
   const flipped = second[0].replace("☐", checkedGlyph);
   return xml.slice(0, second.index) + flipped + xml.slice(second.index + second[0].length);
-}
-
-/**
- * Sets one Yes/No content control to checked or unchecked, targeted by
- * its own stable `<w:id>` — confirmed real and unique per checkbox in the
- * registered template (word/document.xml), not a positional guess the
- * way flipSecondCheckboxAfterAnchor still has to make for sections
- * without a structuredFields.ts entry. Fixes both halves of the
- * control's state: the visible glyph run (☐/☒) AND the underlying
- * `w14:checked` attribute Word itself uses — flipSecondCheckboxAfter
- * Anchor only ever touched the glyph, leaving the control's own logical
- * state stale.
- */
-function setCheckboxById(xml: string, checkboxId: string, checked: boolean): string {
-  const idIdx = xml.indexOf(`<w:id w:val="${checkboxId}"`);
-  if (idIdx === -1) return xml;
-  const sdtStart = xml.lastIndexOf("<w:sdt>", idIdx);
-  const sdtEndTag = xml.indexOf("</w:sdt>", idIdx);
-  if (sdtStart === -1 || sdtEndTag === -1) return xml;
-  const sdtEnd = sdtEndTag + "</w:sdt>".length;
-  let block = xml.slice(sdtStart, sdtEnd);
-  const glyph = checked ? "☒" : "☐";
-  block = block.replace(/<w:t>[☐☒]<\/w:t>/, `<w:t>${glyph}</w:t>`);
-  block = block.replace(/<w14:checked w14:val="[01]" \/>/, `<w14:checked w14:val="${checked ? "1" : "0"}" />`);
-  return xml.slice(0, sdtStart) + block + xml.slice(sdtEnd);
 }
 
 /**
@@ -578,6 +548,16 @@ function applyStructuralCellFixes(
   // the earlier structural-corruption incident this file's tables policy
   // exists to prevent.
   out = flipSecondCheckboxAfterAnchor(out, "Capacity Limit Eligibility");
+
+  // §1.9: an ALM project's 20-year renewable crediting period.
+  out = setCheckboxById(out, TEMPLATE_CHECKBOXES.creditingTwentyYears, true);
+  out = setCheckboxById(out, TEMPLATE_CHECKBOXES.creditingFiveYears, false);
+  // §1.10: ticked from the estimates themselves; with no estimates both boxes stay empty.
+  if (ghgReductions?.length) {
+    const large = ghgReductions.some((r) => r.totalTco2e > 300_000);
+    out = setCheckboxById(out, TEMPLATE_CHECKBOXES.scaleProject, !large);
+    out = setCheckboxById(out, TEMPLATE_CHECKBOXES.scaleLargeProject, large);
+  }
 
   // Eligibility of Projects Registered with Other GHG Programs (section
   // 7, 0082): its own checkbox paragraphs already survive via
@@ -840,11 +820,14 @@ export async function buildPddDocxFromTemplate(
     const carriesCheckbox = forceKeepCheckboxParagraph[i];
 
     if (level !== null) {
-      // A new section starts here — emit whatever was queued for the
-      // section that just ended (i.e. right before its next heading).
+      // A heading paragraph ends what came before — emit whatever was
+      // queued for it. Only a heading with a title starts a new section
+      // (see sectionHeadingTitle): an empty one is just a section break.
       flushPending();
-      sectionIndex++;
-      pendingInject = fillParagraphsXml(sectionFills.get(sectionIndex));
+      if (sectionHeadingTitle(chunk) !== null) {
+        sectionIndex++;
+        pendingInject = fillParagraphsXml(sectionFills.get(sectionIndex));
+      }
     }
 
     // The last chunk carries trailing non-paragraph XML after its own
