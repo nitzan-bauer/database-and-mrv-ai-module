@@ -98,6 +98,16 @@ export function planCommentRedraft<T extends DraftPlanRow & { guidance: string |
   return { redraft: noted.filter(draftable), needsPerson: noted.filter((r) => !draftable(r)) };
 }
 
+/**
+ * What the weekly research round may draft: sections with no draft at all. Text that already exists changes only
+ * when the founder asks (a comment, an answer, a withdrawn approval, the Generator) — never because a week passed.
+ */
+export function planFirstDrafts<T extends DraftPlanRow & { guidance: string | null; draftedText: string | null }>(rows: T[]): T[] {
+  return rows.filter(
+    (r) => r.status === "pending" && !r.devApproved && !r.draftedText?.trim() && needsDraft(r, Boolean(r.guidance?.trim())),
+  );
+}
+
 export function formatSeedAnswersBlock(rows: Array<{ label: string; answerText: string | null; status: string }>): string {
   const answered = rows.filter((r) => r.status === "answered" && r.answerText?.trim());
   if (!answered.length) return "";

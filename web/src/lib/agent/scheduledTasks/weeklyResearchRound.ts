@@ -2,6 +2,7 @@ import "server-only";
 import type { ToolContext } from "../../tools/context";
 import type { ScheduledTaskOutcome } from "../scheduledTaskRegistry";
 import { TARGET_PROJECT_ID } from "./constants";
+import { planFirstDrafts } from "../../pdd/draftPlan";
 
 export const TASK_KEY = "rebeka_weekly_research_round";
 
@@ -26,7 +27,7 @@ const WEB_SYNTHESIS_SYSTEM_PROMPT =
 /**
  * Weekly research round (Nitzan's own spec, live this session): a
  * research sweep including the RELATED PROJECT process, a real open-web
- * research pass, and updating the PDD where there's something to update,
+ * research pass, and drafting any PDD section that has no draft yet,
  * then the report/memory/DB/email close shared by all 5 tasks
  * (finishScheduledTask).
  *
@@ -37,7 +38,7 @@ const WEB_SYNTHESIS_SYSTEM_PROMPT =
  * search_verra_registry hasn't seen before, capped so one week's
  * automated sweep can't run away downloading dozens of projects' files.
  *
- * The three steps below (registry sweep, open-web research, PDD redraft)
+ * The three steps below (registry sweep, open-web research, PDD drafting)
  * touch different data and don't read each other's output, so they run
  * concurrently — confirmed necessary live this session, on this exact
  * task's sibling (monthlyProductResearch.ts): run steps like these one
@@ -175,14 +176,11 @@ async function runWebResearchStep(ctx: ToolContext): Promise<{ paragraphs: strin
 }
 
 /**
- * Redrafts only PDD chapters with an actually-pending section —
- * draftPddChapterContent re-drafts every non-answered, non-skipped row
- * it's given, including ones already 'drafted' with nothing new to say,
- * so handing it every chapter unconditionally means re-running an LLM
- * call per section every single week for no reason. A chapter with
- * nothing pending has nothing this week's sweep could add.
+ * Drafts only sections that were never drafted (2026-11-30). Before that, a chapter holding any pending row —
+ * including header rows Rebeka never drafts — was handed over whole, so the first unapproved sections in it were
+ * rewritten every single week, whether or not anyone had asked.
  */
-async function runPddRedraftStep(ctx: ToolContext): Promise<{ paragraphs: string[]; redraftedCount: number }> {
+async function runPddFirstDraftStep(ctx: ToolContext): Promise<{ paragraphs: string[]; draftedCount: number }> {
   const { query } = await import("../../db");
   const { draftPddChapterContent } = await import("../../tools/draftPddChapterContent");
   const { listPddSectionStatus, chapterTitleForSectionIndex } = await import("../../pdd/sectionStatus");
@@ -190,45 +188,50 @@ async function runPddRedraftStep(ctx: ToolContext): Promise<{ paragraphs: string
   const t1 = Date.now();
   const sectionStatus = await listPddSectionStatus(query, TARGET_PROJECT_ID);
   console.log(`[${TASK_KEY}] listPddSectionStatus: ${Date.now() - t1}ms (${sectionStatus?.rows.length ?? 0} rows)`);
-  if (!sectionStatus) return { paragraphs: [], redraftedCount: 0 };
+  if (!sectionStatus) return { paragraphs: [], draftedCount: 0 };
 
-  const chaptersWithPending = new Set(
-    sectionStatus.rows.filter((r) => r.sectionLevel > 1 && r.status === "pending").map((r) =>
-      chapterTitleForSectionIndex(sectionStatus.rows, r.sectionIndex),
-    ),
-  );
-  const chapterTitles = sectionStatus.rows
-    .filter((r) => r.sectionLevel === 1 && chaptersWithPending.has(r.sectionTitle))
-    .map((r) => r.sectionTitle);
-  console.log(`[${TASK_KEY}] chapters with pending sections: ${chapterTitles.length}`);
-  if (!chapterTitles.length) {
-    return { paragraphs: ["No chapter has a pending section this week — nothing for the drafting pass to do."], redraftedCount: 0 };
+  const undrafted = planFirstDrafts(sectionStatus.rows);
+  console.log(`[${TASK_KEY}] sections never drafted: ${undrafted.length}`);
+  if (!undrafted.length) {
+    return { paragraphs: ["No PDD section is waiting for a first draft — existing text was left as it is."], draftedCount: 0 };
   }
+  const chapterTitles = [
+    ...new Set(
+      undrafted
+        .map((r) => chapterTitleForSectionIndex(sectionStatus.rows, r.sectionIndex))
+        .filter((t): t is string => Boolean(t)),
+    ),
+  ];
 
   const t2 = Date.now();
-  const draftResult = await draftPddChapterContent(ctx, { projectId: TARGET_PROJECT_ID, chapterTitles, maxSections: 3 });
+  const draftResult = await draftPddChapterContent(ctx, {
+    projectId: TARGET_PROJECT_ID,
+    chapterTitles,
+    onlySectionIndices: undrafted.map((r) => r.sectionIndex),
+    maxSections: 3,
+  });
   console.log(`[${TASK_KEY}] draftPddChapterContent: ${Date.now() - t2}ms`);
   if (!draftResult.ok) {
-    return { paragraphs: [`Could not run the drafting pass: ${draftResult.error}`], redraftedCount: 0 };
+    return { paragraphs: [`Could not run the drafting pass: ${draftResult.error}`], draftedCount: 0 };
   }
   const drafted = draftResult.data.sections.filter((s) => s.outcome === "drafted");
   return {
     paragraphs: [
       drafted.length
         ? `Drafted ${drafted.length} PDD section(s): ${drafted.map((s) => s.sectionTitle).join("; ")}.`
-        : "No PDD sections had new guidance or direction to draft against this week.",
+        : "No section could be drafted for the first time this week.",
     ],
-    redraftedCount: drafted.length,
+    draftedCount: drafted.length,
   };
 }
 
 export async function runWeeklyResearchRound(ctx: ToolContext): Promise<ScheduledTaskOutcome> {
   const { finishScheduledTask } = await import("../../reports/scheduledTaskReport");
 
-  const [registry, webResearch, pddRedraft] = await Promise.all([
+  const [registry, webResearch, pddDraft] = await Promise.all([
     runRegistryStep(ctx),
     runWebResearchStep(ctx),
-    runPddRedraftStep(ctx),
+    runPddFirstDraftStep(ctx),
   ]);
 
   const t3 = Date.now();
@@ -236,7 +239,7 @@ export async function runWeeklyResearchRound(ctx: ToolContext): Promise<Schedule
     taskKey: TASK_KEY,
     projectId: TARGET_PROJECT_ID,
     subject: `Weekly research round — ${new Date().toISOString().slice(0, 10)}`,
-    bodyParagraphs: [...registry.paragraphs, ...webResearch.paragraphs, ...pddRedraft.paragraphs],
+    bodyParagraphs: [...registry.paragraphs, ...webResearch.paragraphs, ...pddDraft.paragraphs],
     memoryKind: "weekly_research_round",
   });
   console.log(`[${TASK_KEY}] finishScheduledTask: ${Date.now() - t3}ms`);
@@ -245,12 +248,12 @@ export async function runWeeklyResearchRound(ctx: ToolContext): Promise<Schedule
   // (the search tool never executing a single search this week) has to
   // surface as this task's own failure — a red status in the Scheduled
   // Tasks panel — not get absorbed into an otherwise-successful-looking
-  // weekly report. The registry sweep, PDD redraft, and email above still
+  // weekly report. The registry sweep, PDD drafting, and email above still
   // ran and are reported either way.
   const ok = outcome.ok && !webResearch.accessFailed;
   const summary =
     `(${registry.newEntriesCount} related project(s), ${registry.ingestedCount} precedent(s) indexed, ` +
-    `${pddRedraft.redraftedCount} section(s) drafted.)`;
+    `${pddDraft.draftedCount} section(s) drafted.)`;
   return {
     ok,
     detail: webResearch.accessFailed

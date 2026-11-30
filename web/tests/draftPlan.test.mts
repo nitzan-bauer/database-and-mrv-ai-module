@@ -8,6 +8,7 @@ import {
   INTEGRATE_ANSWERS_NOTE,
   needsDraft,
   planCommentRedraft,
+  planFirstDrafts,
   REDRAFT_AFTER_UNAPPROVE_NOTE,
   type DraftPlanRow,
 } from "../src/lib/pdd/draftPlan.ts";
@@ -107,4 +108,18 @@ test("the weekly scan redrafts exactly the sections with a waiting note, however
   const plan = planCommentRedraft(rows);
   assert.deepEqual(plan.redraft.map((r) => r.sectionIndex), [2, 3]);
   assert.deepEqual(plan.needsPerson.map((r) => r.sectionIndex), [4, 5]);
+});
+
+test("the weekly research round drafts only sections that were never drafted", () => {
+  const base = { guidance: "g", draftedText: null as string | null };
+  const rows = [
+    { ...base, ...row({ status: "pending" }), sectionIndex: 1 },
+    { ...base, ...row({ status: "drafted" }), sectionIndex: 2, draftedText: "text" },
+    { ...base, ...row({ status: "pending" }), sectionIndex: 3, draftedText: "reset, but has a draft" },
+    { ...base, ...row({ status: "pending", sectionLevel: 1 }), sectionIndex: 4 },
+    { ...base, ...row({ status: "pending" }), sectionIndex: 5, guidance: null },
+    { ...base, ...row({ status: "answered" }), sectionIndex: 6 },
+    { ...base, ...row({ status: "pending", devApproved: true }), sectionIndex: 7 },
+  ];
+  assert.deepEqual(planFirstDrafts(rows).map((r) => r.sectionIndex), [1]);
 });
