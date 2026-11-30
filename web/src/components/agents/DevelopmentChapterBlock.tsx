@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { DevelopmentSectionCard, type GhgTableRowView } from "./DevelopmentSectionCard";
 import type { PddSectionStatusRow } from "@/lib/pdd/sectionStatus";
-import type { StructuredFieldDef } from "@/lib/pdd/structuredFields";
+import type { FormSource } from "./PddFormFields";
+import { missingFields } from "@/lib/pdd/formModel";
+import type { FormField } from "@/lib/pdd/formXml";
 import type { ToolResult } from "@/lib/tools/context";
 import type { UpdatedPddSectionStatus } from "@/lib/tools/updatePddSectionStatus";
 
@@ -28,8 +30,9 @@ export function DevelopmentChapterBlock({
   sectionNumbers,
   missingInputsBySection,
   ghgTableBySection,
-  structuredFieldsBySection,
-  structuredValuesBySection,
+  formFieldsBySection,
+  formValues,
+  formSources,
   action,
   defaultOpen = false,
 }: {
@@ -41,13 +44,19 @@ export function DevelopmentChapterBlock({
   sectionNumbers?: Record<number, string>;
   missingInputsBySection: Record<number, string[]>;
   ghgTableBySection?: Record<number, GhgTableRowView[]>;
-  structuredFieldsBySection?: Record<number, StructuredFieldDef[]>;
-  structuredValuesBySection?: Record<number, Record<string, string | null>>;
+  formFieldsBySection?: Record<number, FormField[]>;
+  formValues?: Record<string, string>;
+  formSources?: Record<string, FormSource>;
   action: UpdateAction;
   defaultOpen?: boolean;
 }) {
   const [open, setOpen] = useState(defaultOpen);
-  const closedCount = sections.filter((s) => s.devApproved && (missingInputsBySection[s.sectionIndex]?.length ?? 0) === 0).length;
+  const closedCount = sections.filter(
+    (s) =>
+      s.devApproved &&
+      (missingInputsBySection[s.sectionIndex]?.length ?? 0) === 0 &&
+      (s.status === "skipped" || missingFields(formFieldsBySection?.[s.sectionIndex] ?? [], formValues ?? {}).length === 0),
+  ).length;
 
   return (
     <div className="rounded-xl border-2 border-pine-200 bg-white">
@@ -85,8 +94,10 @@ export function DevelopmentChapterBlock({
               reviewComment={s.reviewComment}
               devApproved={s.devApproved}
               ghgTable={ghgTableBySection?.[s.sectionIndex]}
-              structuredFields={structuredFieldsBySection?.[s.sectionIndex]}
-              structuredValues={structuredValuesBySection?.[s.sectionIndex]}
+              formFields={formFieldsBySection?.[s.sectionIndex]}
+              formValues={formValues}
+              formSources={formSources}
+              skipped={s.status === "skipped"}
               action={action}
             />
           ))}

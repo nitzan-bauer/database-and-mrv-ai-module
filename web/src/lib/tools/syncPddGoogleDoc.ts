@@ -9,7 +9,6 @@ import {
   extractAnnexSection,
   REQUEST_TYPES,
   type CoverPageFacts,
-  type OrgProfileFacts,
 } from "../pdd/injectPddTemplate";
 import { getGhgReductionRows } from "../pdd/ghgReductionEstimates";
 
@@ -148,12 +147,13 @@ export async function syncPddGoogleDoc(
   }
 
   const questionnaire = await listPddSectionStatus(query, input.projectId);
-  const sectionFills = new Map<number, { inputText: string | null; draftedText: string | null }>(
+  const sectionFills = new Map<number, { inputText: string | null; draftedText: string | null; approved: boolean }>(
     (questionnaire?.rows ?? []).map((r) => [
       r.sectionIndex,
       {
         inputText: r.status === "answered" ? r.inputText : null,
         draftedText: r.status === "drafted" ? r.draftedText : null,
+        approved: r.devApproved,
       },
     ]),
   );
@@ -181,27 +181,6 @@ export async function syncPddGoogleDoc(
     return fail(`syncPddGoogleDoc: could not read CarboNature's logo file — ${e instanceof Error ? e.message : e}.`);
   }
 
-  const orgProfiles = await query<{
-    legal_name: string;
-    address: string;
-    contact_name: string;
-    contact_title: string;
-    contact_email: string;
-    contact_phone: string;
-  }>(
-    `SELECT legal_name, address, contact_name, contact_title, contact_email, contact_phone FROM mrv.org_profile LIMIT 1`,
-  );
-  const orgProfile: OrgProfileFacts | null = orgProfiles.length
-    ? {
-        legalName: orgProfiles[0].legal_name,
-        address: orgProfiles[0].address,
-        contactName: orgProfiles[0].contact_name,
-        contactTitle: orgProfiles[0].contact_title,
-        contactEmail: orgProfiles[0].contact_email,
-        contactPhone: orgProfiles[0].contact_phone,
-      }
-    : null;
-
   const coverPage: CoverPageFacts = {
     projectName: project.name,
     projectIdDisplay: project.verra_registry_id ?? "Not yet assigned — pending Verra pipeline listing",
@@ -218,8 +197,8 @@ export async function syncPddGoogleDoc(
     ? await getGhgReductionRows(query, input.projectId, toUtcDateOnly(project.crediting_start), toUtcDateOnly(project.crediting_end))
     : null;
 
-  const { listStructuredFieldValues } = await import("../pdd/structuredFields");
-  const structuredValuesBySection = await listStructuredFieldValues(query, input.projectId);
+  const { loadPddForm } = await import("../pdd/formData");
+  const { values: formValues } = await loadPddForm(query, input.projectId);
 
   const annex = extractAnnexSection(drafted.data.content);
   let docxBuffer: Buffer;
@@ -230,9 +209,8 @@ export async function syncPddGoogleDoc(
       annex.title,
       annex.body,
       coverPage,
-      orgProfile,
       ghgReductions,
-      structuredValuesBySection,
+      formValues,
     );
   } catch (e) {
     return fail(`syncPddGoogleDoc: could not fill in the template — ${e instanceof Error ? e.message : e}.`);

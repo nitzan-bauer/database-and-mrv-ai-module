@@ -7,13 +7,13 @@ import type { PddGeneratorPhase, PddGeneratorPipelineResult, PddGeneratorStepRes
 
 /**
  * "PDD GENERATOR" — Nitzan's own spec: research (local precedent + live Verra
- * registry), Rebeka drafting every chapter from the questionnaire's answers, the
- * live PDD Doc, a PDF export, an email to Nitzan and a memory write. Active once
+ * registry), Rebeka filling the tables and checkboxes and drafting every chapter
+ * from the questionnaire's answers, the live PDD Doc, a PDF export, an email to Nitzan and a memory write. Active once
  * every question is answered.
  *
  * A full run takes several minutes and a serverless request is cut at 60s, so
- * the page drives it: research, then drafting in short batches until nothing
- * remains, then publish. Drafts already written since the latest answer change
+ * the page drives it: research, then the tables and the drafting, each in short
+ * batches until nothing remains, then publish. Drafts already written since the latest answer change
  * are not redrafted, so an interrupted run continues where it stopped.
  */
 export function PddGeneratorPanel({
@@ -47,6 +47,23 @@ export function PddGeneratorPanel({
       try {
         setProgress("Researching precedents and the Verra registry…");
         setSteps((await call("research")).steps);
+
+        // A table group that keeps failing must not block the document: its cells stay empty and are listed.
+        let filledTotal = 0;
+        for (;;) {
+          setProgress(`Rebeka is filling the tables… ${filledTotal} cells filled so far. Keep this page open.`);
+          const batch = await call("forms");
+          filledTotal += batch.filled;
+          const failed = batch.steps.find((s) => !s.ok);
+          if (batch.remaining === 0 || batch.groupsDone === 0) {
+            setSteps((prev) => [
+              ...prev,
+              failed ?? { step: "fill_pdd_tables", ok: true, detail: `${filledTotal} cells filled` },
+            ]);
+            break;
+          }
+          setProgress(`Rebeka is filling the tables… ${filledTotal} filled, ${batch.remaining} groups left. Keep this page open.`);
+        }
 
         let draftedTotal = 0;
         for (;;) {
@@ -85,7 +102,7 @@ export function PddGeneratorPanel({
         <div>
           <h3 className="text-[14px] font-bold text-pine-700">PDD Generator</h3>
           <p className="mt-1 max-w-2xl text-[11.5px] text-faint">
-            Research, Rebeka drafting from your answers, the live PDD Doc, a PDF export, and an email to you — in one
+            Research, Rebeka filling the tables and drafting from your answers, the live PDD Doc, a PDF export, and an email to you — in one
             run of several minutes. You can edit an answer and run it again at any time.
           </p>
           {lastRunAt && <p className="mt-1 text-[11.5px] text-sage-700">Last run: {new Date(lastRunAt).toLocaleString()}</p>}

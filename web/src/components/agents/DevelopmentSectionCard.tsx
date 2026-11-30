@@ -3,7 +3,9 @@
 import { useState, useTransition } from "react";
 import type { ToolResult } from "@/lib/tools/context";
 import type { UpdatedPddSectionStatus } from "@/lib/tools/updatePddSectionStatus";
-import type { StructuredFieldDef } from "@/lib/pdd/structuredFields";
+import { missingFields } from "@/lib/pdd/formModel";
+import type { FormField } from "@/lib/pdd/formXml";
+import { PddFormFields, type FormSource } from "./PddFormFields";
 
 type UpdateAction = (input: {
   projectId: string;
@@ -48,8 +50,10 @@ export function DevelopmentSectionCard({
   reviewComment: initialReviewComment,
   devApproved: initialDevApproved,
   ghgTable,
-  structuredFields,
-  structuredValues,
+  formFields,
+  formValues: initialFormValues,
+  formSources: initialFormSources,
+  skipped,
   action,
 }: {
   projectId: string;
@@ -73,15 +77,12 @@ export function DevelopmentSectionCard({
    * shown here and what ends up in the PDD can never drift apart.
    */
   ghgTable?: GhgTableRowView[];
-  /**
-   * 0082 — when this section's real content is a Word table + Yes/No
-   * checkboxes rather than prose (structuredFields.ts's config), Rebeka's
-   * answer renders as an editable form (a date field per table row, a
-   * Yes/No toggle per question) instead of a prose box — the same values
-   * injectPddTemplate.ts writes into those exact table cells/checkboxes.
-   */
-  structuredFields?: StructuredFieldDef[];
-  structuredValues?: Record<string, string | null>;
+  /** This section's Word table cells and checkboxes, what the document currently gets in them, and from whom. */
+  formFields?: FormField[];
+  formValues?: Record<string, string>;
+  formSources?: Record<string, FormSource>;
+  /** A skipped section's empty cells are not missing inputs. */
+  skipped?: boolean;
   action: UpdateAction;
 }) {
   const [inputText, setInputText] = useState(initialInputText ?? "");
@@ -91,7 +92,12 @@ export function DevelopmentSectionCard({
   const [savedComment, setSavedComment] = useState(true);
   const [pending, start] = useTransition();
 
-  const closed = devApproved && missingInputs.length === 0;
+  const [formValues, setFormValues] = useState(initialFormValues ?? {});
+  const [formSources, setFormSources] = useState(initialFormSources ?? {});
+  // A cell with no value is empty in the document, so it is listed here with what Rebeka asked for in her text.
+  const emptyCells = formFields && !skipped ? missingFields(formFields, formValues) : [];
+  const allMissing = [...missingInputs, ...emptyCells.map((f) => `Empty in the document: ${f.label}`)];
+  const closed = devApproved && allMissing.length === 0;
 
   function saveInputText() {
     start(async () => {
@@ -114,6 +120,14 @@ export function DevelopmentSectionCard({
       // Withdrawing an approval leaves a redraft note server-side; show it (unless something unsaved is typed).
       if (res.ok && savedComment) setReviewComment(res.data.reviewComment ?? "");
     });
+  }
+
+  async function saveFormField(fieldId: string, value: string | null): Promise<string | null> {
+    const res = await action({ projectId, templateId, sectionIndex, structuredField: { fieldKey: fieldId, fieldValue: value } });
+    if (!res.ok) return res.error;
+    setFormValues((v) => ({ ...v, [fieldId]: value ?? "" }));
+    setFormSources((s) => ({ ...s, [fieldId]: "you" }));
+    return null;
   }
 
   return (
@@ -154,18 +168,8 @@ export function DevelopmentSectionCard({
         <div className="rounded-md border border-line bg-cream/40 p-2">
           <p className="mb-1 text-[10.5px] font-semibold uppercase tracking-wide text-faint">
             Rebeka&apos;s answer{ghgTable && " — real data, not written by Rebeka"}
-            {structuredFields && structuredFields.length > 0 && " — table & checkboxes"}
           </p>
-          {structuredFields && structuredFields.length > 0 ? (
-            <StructuredFieldsForm
-              projectId={projectId}
-              templateId={templateId}
-              sectionIndex={sectionIndex}
-              fields={structuredFields}
-              values={structuredValues ?? {}}
-              action={action}
-            />
-          ) : ghgTable ? (
+          {ghgTable ? (
             <div className="max-h-56 overflow-auto">
               <table className="w-full text-[11px]">
                 <thead>
@@ -202,9 +206,9 @@ export function DevelopmentSectionCard({
         {/* Row 1, Window B — missing inputs */}
         <div className="rounded-md border border-line bg-cream/40 p-2">
           <p className="mb-1 text-[10.5px] font-semibold uppercase tracking-wide text-faint">Inputs Rebeka is missing</p>
-          {missingInputs.length ? (
-            <ul className="list-disc space-y-0.5 pl-4 text-[12px] text-earth-700">
-              {missingInputs.map((need, i) => (
+          {allMissing.length ? (
+            <ul className="max-h-56 list-disc space-y-0.5 overflow-y-auto pl-4 text-[12px] text-earth-700">
+              {allMissing.map((need, i) => (
                 <li key={i}>{need}</li>
               ))}
             </ul>
@@ -212,6 +216,12 @@ export function DevelopmentSectionCard({
             <p className="text-[12px] italic text-sage-700">Nothing outstanding.</p>
           )}
         </div>
+
+        {formFields && formFields.length > 0 && (
+          <div className="md:col-span-2">
+            <PddFormFields fields={formFields} values={formValues} sources={formSources} onSave={saveFormField} />
+          </div>
+        )}
 
         {/* Row 2, Window A — comments/tasks to Rebeka */}
         <div>
@@ -250,90 +260,6 @@ export function DevelopmentSectionCard({
         </div>
       </div>
       {pending && <p className="mt-1 text-[10.5px] text-faint">saving…</p>}
-    </div>
-  );
-}
-
-/**
- * The editable form for a section whose real content is a Word table +
- * Yes/No checkboxes (structuredFields.ts) — a date field per table row,
- * a Yes/No toggle per question. Each field saves independently
- * (structuredField on the same updatePddSectionStatus action every other
- * field on this card already uses) so one field's save never blocks or
- * clobbers another's.
- */
-function StructuredFieldsForm({
-  projectId,
-  templateId,
-  sectionIndex,
-  fields,
-  values,
-  action,
-}: {
-  projectId: string;
-  templateId: string;
-  sectionIndex: number;
-  fields: StructuredFieldDef[];
-  values: Record<string, string | null>;
-  action: UpdateAction;
-}) {
-  const [local, setLocal] = useState<Record<string, string | null>>(values);
-  const [dirty, setDirty] = useState<Record<string, boolean>>({});
-  const [saving, setSaving] = useState<Record<string, boolean>>({});
-
-  function save(fieldKey: string, fieldValue: string | null) {
-    setSaving((s) => ({ ...s, [fieldKey]: true }));
-    action({ projectId, templateId, sectionIndex, structuredField: { fieldKey, fieldValue } }).finally(() => {
-      setSaving((s) => ({ ...s, [fieldKey]: false }));
-      setDirty((d) => ({ ...d, [fieldKey]: false }));
-    });
-  }
-
-  return (
-    <div className="space-y-2.5">
-      {fields.map((f) => (
-        <div key={f.key}>
-          <p className="text-[11px] leading-snug text-pine-700">{f.label}</p>
-          {f.type === "date_text" ? (
-            <input
-              type="text"
-              value={local[f.key] ?? ""}
-              placeholder="DD-MMM-YYYY"
-              onChange={(e) => {
-                setLocal((v) => ({ ...v, [f.key]: e.target.value }));
-                setDirty((d) => ({ ...d, [f.key]: true }));
-              }}
-              onBlur={() => {
-                if (dirty[f.key]) save(f.key, local[f.key]?.trim() || null);
-              }}
-              className="mt-1 w-full rounded-md border border-line bg-white px-2 py-1 font-mono text-[12px]"
-            />
-          ) : (
-            <div className="mt-1 flex gap-1.5">
-              {(["yes", "no"] as const).map((opt) => {
-                const selected = local[f.key] === opt;
-                return (
-                  <button
-                    key={opt}
-                    type="button"
-                    onClick={() => {
-                      setLocal((v) => ({ ...v, [f.key]: opt }));
-                      save(f.key, opt);
-                    }}
-                    className={
-                      "rounded-md border px-2.5 py-1 text-[11.5px] font-semibold capitalize " +
-                      (selected ? "border-sage-300 bg-sage-50 text-sage-700" : "border-line text-muted hover:bg-cream")
-                    }
-                  >
-                    {opt}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-          {saving[f.key] && <p className="mt-0.5 text-[10px] text-faint">saving…</p>}
-        </div>
-      ))}
     </div>
   );
 }

@@ -67,7 +67,8 @@ export default async function PddDevelopmentPage({
   const { listPddSectionStatus, computeSectionNumbers } = await import("@/lib/pdd/sectionStatus");
   const { extractNeedsMarkers } = await import("@/lib/pdd/injectPddTemplate");
   const { getGhgReductionRows } = await import("@/lib/pdd/ghgReductionEstimates");
-  const { SECTION_STRUCTURED_FIELDS, listStructuredFieldValues } = await import("@/lib/pdd/structuredFields");
+  const { FIELDS_BY_SECTION, loadPddForm } = await import("@/lib/pdd/formData");
+  const { FORM_AGENT } = await import("@/lib/pdd/formModel");
   const { query } = await import("@/lib/db");
 
   const { project: requestedProjectId } = await searchParams;
@@ -91,7 +92,12 @@ export default async function PddDevelopmentPage({
   function chapterSections(chapterRow: (typeof l1Rows)[number]) {
     const pos = l1Indexes.indexOf(chapterRow.sectionIndex);
     const end = l1Indexes[pos + 1] ?? Infinity;
-    return result!.rows.filter((r) => r.sectionIndex > chapterRow.sectionIndex && r.sectionIndex < end);
+    // An appendix with no subsections still has its own tables, so its heading row gets a card too.
+    return result!.rows.filter(
+      (r) =>
+        (r.sectionIndex > chapterRow.sectionIndex && r.sectionIndex < end) ||
+        (r === chapterRow && Boolean(FIELDS_BY_SECTION[r.sectionIndex])),
+    );
   }
 
   // Missing inputs computed once, for every chapter's sections — the
@@ -114,7 +120,14 @@ export default async function PddDevelopmentPage({
         (p) => p.sectionIndex === r.sectionIndex - 1 && p.sectionTitle.startsWith("Estimated GHG Emission Reductions"),
       ),
   );
-  const structuredValuesBySection = await listStructuredFieldValues(query, project.projectId);
+  const form = await loadPddForm(query, project.projectId);
+  // Where each cell's current content (or deliberate blank) came from.
+  const formSources: Record<string, "system" | "rebeka" | "you"> = {};
+  for (const id of Object.keys(form.auto)) formSources[id] = "system";
+  for (const [id, saved] of form.saved) {
+    if (saved.by !== FORM_AGENT) formSources[id] = "you";
+    else if (saved.value?.trim()) formSources[id] = "rebeka";
+  }
 
   let ghgTableBySection: Record<number, Awaited<ReturnType<typeof getGhgReductionRows>>> | undefined;
   if (ghgTableSection) {
@@ -165,8 +178,9 @@ export default async function PddDevelopmentPage({
             sectionNumbers={sectionNumbers}
             missingInputsBySection={missingInputsBySection}
             ghgTableBySection={ghgTableBySection}
-            structuredFieldsBySection={SECTION_STRUCTURED_FIELDS}
-            structuredValuesBySection={structuredValuesBySection}
+            formFieldsBySection={FIELDS_BY_SECTION}
+            formValues={form.values}
+            formSources={formSources}
             action={updateSectionAction}
             defaultOpen={i === 0}
           />

@@ -1,7 +1,9 @@
 import "server-only";
 import { audit, checkPolicy, fail, ok, requireDbMode, type ToolContext, type ToolResult } from "./context";
-import { structuredFieldsForSection, proposeStructuredFieldValue } from "../pdd/structuredFields";
-import { formatDraftBasis, formatSeedAnswersBlock, needsDraft } from "../pdd/draftPlan";
+import { formatDraftBasis, needsDraft } from "../pdd/draftPlan";
+import { loadDraftContext } from "../pdd/draftContext";
+import { FIELDS_BY_SECTION, loadPddForm } from "../pdd/formData";
+import { describeFilledFields } from "../pdd/formModel";
 
 interface TemplateSection {
   level: number;
@@ -50,6 +52,10 @@ const DRAFTING_SYSTEM_PROMPT =
   "Never reproduce that as a markdown table — no '|' characters, no '---' separator rows, no markdown of any " +
   "kind. Instead write each row as its own line: 'Row label: value'. One fact per line, plain text only. " +
   "Output only the section's prose — no heading, no preamble.\n\n" +
+  "When you are told what the section's tables and checkboxes hold, they are filled separately and this overrides " +
+  "the two rules above about table rows: write only the prose the section needs around them, never repeat them as " +
+  "lines or restate their rows, and write no [NEEDS: ...] for a field shown as still empty (the founder gets that " +
+  "list separately). One or two sentences are enough when the tables already cover the section.\n\n" +
   "Quantification approach policy (Nitzan's own direction, 2026-08-19, updated 2026-11-30): at this stage no " +
   "GHG model is run with real data — do not invent model output numbers. But when a section describes how " +
   "emission reductions or removals from a project activity will be quantified, write it around the " +
@@ -113,51 +119,10 @@ export async function draftPddChapterContent(
   const { listPddSectionStatus } = await import("../pdd/sectionStatus");
   const { getConfiguredProvider } = await import("../agent/provider");
 
-  const projects = await query<{ name: string; methodology: string; country: string; crediting_start: string | Date | null }>(
-    `SELECT name, methodology, country, crediting_start FROM mrv.projects WHERE project_id = $1`,
-    [input.projectId],
-  );
-  if (!projects.length) return fail("draftPddChapterContent: no such project.");
-  const project = projects[0];
-
-  const farms = await query<{ name: string; operator: string | null; country: string | null; region: string | null }>(
-    `SELECT name, operator, country, region FROM mrv.farms WHERE project_id = $1 AND NOT is_demo AND NOT exclude_from_pdd ORDER BY name`,
-    [input.projectId],
-  );
-  // Farms kept out of this project's PDD (a demo farm, say). The previous draft is fed back in as direction, so a farm
-  // already named in it would otherwise survive every redraft — name the exclusion explicitly.
-  const excludedFarms = await query<{ name: string }>(
-    `SELECT name FROM mrv.farms WHERE project_id = $1 AND (is_demo OR exclude_from_pdd) ORDER BY name`,
-    [input.projectId],
-  );
-  const excludedFarmsNote = excludedFarms.length
-    ? `\n\nNOT part of this project — never mention these farms, even if the direction or the previous draft below names them (leave them out; do not replace them with another farm): ${excludedFarms.map((f) => f.name).join("; ")}.`
-    : "";
-  const farmFacts = farms.length
-    ? farms.map((f) => `- ${f.name} (${[f.region, f.country].filter(Boolean).join(", ")}), farmer: ${f.operator ?? "unknown"}`).join("\n")
-    : "No farms recorded yet.";
-
-  // Set once at the org level (0060), not re-typed per project — Nitzan's
-  // own instruction after supplying the real letterhead: this is the last
-  // time any project's drafting should need to ask for it.
-  const orgProfiles = await query<{
-    legal_name: string;
-    address: string;
-    tax_id: string | null;
-    contact_name: string;
-    contact_title: string;
-    contact_email: string;
-    contact_phone: string;
-  }>(`SELECT legal_name, address, tax_id, contact_name, contact_title, contact_email, contact_phone FROM mrv.org_profile LIMIT 1`);
-  const orgProfileFacts = orgProfiles.length
-    ? `\n\nProject Proponent (org profile, real and confirmed — never treat as missing):\n` +
-      `Organization name: ${orgProfiles[0].legal_name}\n` +
-      `Address: ${orgProfiles[0].address}\n` +
-      (orgProfiles[0].tax_id ? `Tax ID: ${orgProfiles[0].tax_id}\n` : "") +
-      `Contact person: ${orgProfiles[0].contact_name}, ${orgProfiles[0].contact_title}\n` +
-      `Email: ${orgProfiles[0].contact_email}\n` +
-      `Telephone: ${orgProfiles[0].contact_phone}`
-    : "";
+  const context = await loadDraftContext(query, input.projectId);
+  if (!context) return fail("draftPddChapterContent: no such project.");
+  const { projectFacts, seedBlock } = context;
+  const form = await loadPddForm(query, input.projectId);
 
   const templates = await query<{ template_id: string; structure: TemplateSection[] }>(
     `SELECT template_id, structure FROM mrv.pdd_templates ORDER BY registered_at DESC LIMIT 1`,
@@ -215,20 +180,9 @@ export async function draftPddChapterContent(
     }
   };
   const referenceBlock = await recallReference(
-    `${project.methodology ?? "VM0042"} corrections and clarifications requirements for: ${input.chapterTitles.join(", ")}`,
+    `${context.methodology ?? "VM0042"} corrections and clarifications requirements for: ${input.chapterTitles.join(", ")}`,
     5,
   );
-
-  const projectFacts =
-    `Project: ${project.name} · ${project.methodology} · ${project.country}\n` +
-    `Participating farms:\n${farmFacts}` +
-    excludedFarmsNote +
-    orgProfileFacts;
-
-  // The founder's SEED questionnaire answers. Until 2026-11-30 these only gated the Generator and never
-  // reached a section's prompt, so updating an answer changed nothing in the PDD.
-  const { listSeedAnswers } = await import("../pdd/seedAnswers");
-  const seedBlock = formatSeedAnswersBlock((await listSeedAnswers(query, input.projectId)).rows);
 
   // [startIndex, endIndex) per requested chapter — computed once, reused
   // for both the drafting pass below and the follow-up-questions pass.
@@ -277,34 +231,6 @@ export async function draftPddChapterContent(
     for (const row of chapterRows) {
       if (row.sectionLevel === 1) continue; // the chapter header itself carries no content requirement
       if (input.onlySectionIndices && !input.onlySectionIndices.includes(row.sectionIndex)) continue; // targeted redraft
-
-      // 0082 — a section's structured (table-cell/checkbox) fields are
-      // independent of its prose status: propose whatever Rebeka can
-      // honestly ground in real, already-known project data, regardless
-      // of whether the prose below is answered/skipped/drafted. Today
-      // that's exactly one field (the crediting period's own start date,
-      // already recorded on mrv.projects) — never a guess at facts only
-      // a person knows (whether this project was ever registered with
-      // another GHG program).
-      const fieldDefs = structuredFieldsForSection(row.sectionIndex);
-      if (fieldDefs.length && project.crediting_start) {
-        try {
-          const startField = fieldDefs.find((f) => f.key === "initial_crediting_start");
-          if (startField) {
-            const d = project.crediting_start instanceof Date ? project.crediting_start : new Date(`${String(project.crediting_start).slice(0, 10)}T00:00:00Z`);
-            const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-            const display = `${String(d.getUTCDate()).padStart(2, "0")}-${MONTHS[d.getUTCMonth()]}-${d.getUTCFullYear()}`;
-            await proposeStructuredFieldValue(query, {
-              statusId: row.statusId,
-              fieldKey: startField.key,
-              fieldValue: display,
-              proposedBy: ctx.actor,
-            });
-          }
-        } catch {
-          // Best-effort — never blocks this section's own prose drafting below.
-        }
-      }
 
       if (maxSections !== undefined && draftedThisCall >= maxSections) break outer;
       if (input.timeBudgetMs !== undefined && Date.now() - startedAt >= input.timeBudgetMs) break outer;
@@ -360,14 +286,19 @@ export async function draftPddChapterContent(
         : "";
       // Section-specific recall: the chapter-wide block above is the fallback; what bears on THIS section is what matters.
       const sectionReference =
-        (await recallReference(`${project.methodology ?? "VM0042"} rules, corrections and clarifications for the PDD section "${row.sectionTitle}"`, 4)) ||
+        (await recallReference(`${context.methodology ?? "VM0042"} rules, corrections and clarifications for the PDD section "${row.sectionTitle}"`, 4)) ||
         referenceBlock;
+      const formFields = FIELDS_BY_SECTION[row.sectionIndex];
+      const formBlock = formFields
+        ? `\n\nThis section's tables and checkboxes (filled separately) currently hold:\n${describeFilledFields(formFields, form.values)}`
+        : "";
       const userMessage =
         `Section: "${row.sectionTitle}"\n` +
         `Verra's own guidance for this section:\n${guidance}\n\n` +
         `Project facts:\n${projectFacts}` +
         formatDraftBasis(row.inputText, row.draftedText) +
         seedBlock +
+        formBlock +
         reviewBlock +
         excerptBlock +
         lessonsBlock +

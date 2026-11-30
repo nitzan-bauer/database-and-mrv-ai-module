@@ -1,0 +1,3088 @@
+[
+ {
+  "id": "t1",
+  "sectionIndex": 2,
+  "kind": "list",
+  "fill": "ai",
+  "columns": [
+   {
+    "label": "Audit type",
+    "options": [
+     "Validation",
+     "Verification",
+     "Joint validation/verification",
+     "Requantification",
+     "Other (specify below)"
+    ]
+   },
+   {
+    "label": "Date of opening meeting",
+    "hint": "DD-MMM-YYYY"
+   },
+   {
+    "label": "Program",
+    "hint": "Choose an item.If other GHG program, state the program name here.",
+    "options": [
+     "VCS",
+     "VCS and CCBS",
+     "VCS and SD VISta",
+     "VCS and Plastic Waste Reduction Standard (PWRS)",
+     "Other GHG Program"
+    ]
+   },
+   {
+    "label": "Validation/ verification body name",
+    "hint": "State the name of the VVB."
+   },
+   {
+    "label": "Monitoring period start",
+    "hint": "If applicable, state the start date of the monitoring period that was verified.DD-MMM-YYYY"
+   },
+   {
+    "label": "Monitoring period end",
+    "hint": "If applicable, state the end date of the monitoring period that was verified.DD-MMM-YYYY"
+   },
+   {
+    "label": "Number of years",
+    "hint": "If applicable, state the number of years of reductions and removals that were verified during this audit.Example: 2.5 years"
+   }
+  ],
+  "label": "Table: Audit type | Date of opening meeting | Program | Validation/ verification body name | Monitoring period start | Monitoring period end | Number of years"
+ },
+ {
+  "id": "t2.r0c1",
+  "sectionIndex": 3,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Sectoral scope",
+  "hint": "Select all of the sectoral scopes of the applied methodology. Where more than one sectoral scope applies, copy and paste the dropdown list below as needed.Choose an item.",
+  "options": [
+   "1. Energy supply",
+   "2. Energy distribution",
+   "3. Energy demand",
+   "4. Manufacturing industries",
+   "5. Chemical industries",
+   "6. Construction",
+   "7. Transport",
+   "8. Mining and mineral production",
+   "9. Metal production",
+   "10. Fugitive emissions from fuels (solid, liquid, and gas)",
+   "11. Fugitive emissions from industrial gases (halocarbons and sulfur hexafluoride)",
+   "12. Solvents use",
+   "13. Waste handling and disposal",
+   "14. Forestry and other land use (forests, wetlands, and grasslands)",
+   "15. Agriculture",
+   "16. Geological carbon storage",
+   "17. Other engineered removals",
+   "18. Oceans and marine resources"
+  ]
+ },
+ {
+  "id": "t2.r1c1",
+  "sectionIndex": 3,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Project category",
+  "hint": "Select all of the project categories that best apply to the project or that are specified by the applied methodology. Where more than one project category applies, copy and paste the dropdown list below as needed.Choose an item.",
+  "options": [
+   "Renewable energy generation and fuel switch",
+   "Supply-side fuel switch",
+   "Supply-side energy efficiency",
+   "Energy distribution",
+   "Demand-side energy efficiency and fuel switch",
+   "Manufacturing industries",
+   "Chemical industries",
+   "Construction",
+   "Transport",
+   "Mining and mineral production",
+   "Metal production",
+   "Fugitive emissions from fuels",
+   "Ozone depleting substances and other fluorinated substances (e.g., refrigerants)",
+   "Solvents use",
+   "Waste treatment",
+   "Waste reduction and recycling",
+   "Afforestation, reforestation, and revegetation (ARR)",
+   "Improved forest management (IFM)",
+   "Reduced emissions from deforestation and degradation (REDD)",
+   "Wetland restoration and conservation (WRC)",
+   "Avoided conversion of grasslands and shrublands (ACoGS)",
+   "Agricultural land management (ALM)",
+   "Livestock systems (LS)",
+   "Carbon capture and storage",
+   "Geological carbon mineralization",
+   "Biomass-based carbon removals",
+   "Enhanced weathering",
+   "Seabed protection",
+   "Seaweed management",
+   "Ocean alkalinity enhancement",
+   "Direct ocean capture and storage"
+  ]
+ },
+ {
+  "id": "t2.r2c1",
+  "sectionIndex": 3,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Project activity type",
+  "hint": "Select all of the project activity types that best apply to the project or that are specified by the applied methodology. Where more than one project activity type applies, copy and paste the dropdown list below as needed.Choose an item.",
+  "options": [
+   "Wind energy",
+   "Hydropower energy",
+   "Geothermal energy",
+   "Solar energy",
+   "Biofuel and biomass energy",
+   "Fuel switch to lower GHG energy",
+   "Other energy efficiency measures",
+   "Cogeneration and waste heat energy generation (e.g., organic Rankine cycle)",
+   "Power transmission and distribution system management",
+   "Grid-connected (i.e., \"front-of-the-meter\") energy storage systems (e.g., batteries)",
+   "Domestic lighting",
+   "Distribution of improved cookstoves",
+   "Water purifier distribution",
+   "Other energy efficiency installations (e.g., insulation, heating, cooling, boilers, generators)",
+   "Other energy efficiency design measures (e.g., electrification, passive heating design)",
+   "Industrial process efficiency measures",
+   "Industrial alternative materials usage",
+   "Capture and utilization in products or processes for storage",
+   "Nitrous oxide abatement",
+   "Low carbon hydrogen fuel switch",
+   "Capture and utilization in fuels for fuel switch",
+   "Biofuel fuel switch",
+   "Use of alternative construction techniques",
+   "Building material substitution",
+   "Transport fuel efficiency (e.g., fuel switch)",
+   "Transport systems and infrastructure improvement",
+   "Mine methane management",
+   "Mining waste gas capture and use",
+   "Enhanced weathering applications in mining",
+   "Emissions management in metal production",
+   "Waste gas recovery and use in metal production",
+   "Industrial methane abatement",
+   "Fugitive emissions leak reduction",
+   "Fugitive emissions capture and destruction or recycling",
+   "Source substitution to lower GWP substances",
+   "Solvent substitution",
+   "Landfill gas recovery",
+   "Wastewater treatment",
+   "Manure waste treatment",
+   "Other organic waste management",
+   "Waste reduction and recycling",
+   "ARR for plantation forestry",
+   "ARR for ecosystem restoration",
+   "ARR for agroforestry",
+   "ARR for all other purposes",
+   "Reduced impact logging",
+   "Logged to protected forest",
+   "Extended rotation age or cutting cycle",
+   "Low-productive to high-productive forest",
+   "Enhanced sequestration",
+   "Avoiding planned deforestation",
+   "Avoiding unplanned deforestation and/or degradation",
+   "Restoring wetland ecosystems",
+   "Conservation of intact wetlands (avoiding planned wetland degradation)",
+   "Conservation of intact wetlands (avoiding unplanned wetland degradation)",
+   "Avoiding planned conversion",
+   "Avoiding unplanned conversion",
+   "Improved cropland management",
+   "Improved grazing management",
+   "Restoration of degraded agricultural land",
+   "Enhanced weathering applications in agriculture",
+   "Enteric fermentation management",
+   "Livestock management",
+   "Capture and storage in saline aquifers or depleted oil and gas reservoirs",
+   "Capture and mineralization in reservoirs",
+   "Biochar production and application",
+   "Enhanced weathering in mines and industry",
+   "Avoided bottom trawling",
+   "Seaweed mariculture",
+   "Seaweed forest afforestation and restoration",
+   "Seaweed forest conservation",
+   "Enhanced weathering (mineral-based) applications in ocean alkalinity enhancement",
+   "Electrochemical-based application in ocean alkalinity enhancement",
+   "Direct ocean removal"
+  ]
+ },
+ {
+  "id": "t3.r0c1",
+  "sectionIndex": 5,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Pipeline listing deadline",
+  "hint": "DD-MMM-YYYYIf this requirement is not applicable, state “N/A.”"
+ },
+ {
+  "id": "t3.r1c1",
+  "sectionIndex": 5,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Pipeline listing request date",
+  "hint": "DD-MMM-YYYY"
+ },
+ {
+  "id": "t3.r2c1",
+  "sectionIndex": 5,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Date of listing as under validation",
+  "hint": "DD-MMM-YYYY"
+ },
+ {
+  "id": "t3.r3c1",
+  "sectionIndex": 5,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Registration request deadline",
+  "hint": "DD-MMM-YYYY"
+ },
+ {
+  "id": "t5.r1c1",
+  "sectionIndex": 7,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Initial crediting period start date",
+  "hint": "DD-MMM-YYYY"
+ },
+ {
+  "id": "t5.r2c1",
+  "sectionIndex": 7,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Date of registration request in the other GHG program",
+  "hint": "DD-MMM-YYYY"
+ },
+ {
+  "id": "t5.r3c1",
+  "sectionIndex": 7,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Date of project inactivity in the other GHG program",
+  "hint": "DD-MMM-YYYY"
+ },
+ {
+  "id": "cb-47687280",
+  "sectionIndex": 7,
+  "kind": "choice",
+  "fill": "ai",
+  "label": "Was registration requested with the other GHG program within the required number of years from the initial crediting period start date?",
+  "options": [
+   "Yes",
+   "No"
+  ]
+ },
+ {
+  "id": "cb-211965437",
+  "sectionIndex": 7,
+  "kind": "choice",
+  "fill": "ai",
+  "label": "Is VCS Program registration being requested within 10 years of the initial crediting period start date?",
+  "options": [
+   "Yes",
+   "No"
+  ]
+ },
+ {
+  "id": "cb41180810",
+  "sectionIndex": 7,
+  "kind": "choice",
+  "fill": "ai",
+  "label": "Is VCS Program registration being requested within two years of the date of project inactivity in the other GHG program?",
+  "options": [
+   "Yes",
+   "No"
+  ]
+ },
+ {
+  "id": "cb-975839879",
+  "sectionIndex": 7,
+  "kind": "choice",
+  "fill": "ai",
+  "label": "Was the other GHG program notified of the intent to register the project with the VCS Program?",
+  "options": [
+   "Yes",
+   "No"
+  ]
+ },
+ {
+  "id": "cb1681456924",
+  "sectionIndex": 8,
+  "kind": "choice",
+  "fill": "ai",
+  "label": "Is the project applying a methodology with a capacity limit? (eligibility section)",
+  "options": [
+   "Yes",
+   "No"
+  ]
+ },
+ {
+  "id": "cb-749815085",
+  "sectionIndex": 8,
+  "kind": "choice",
+  "fill": "ai",
+  "label": "Is the project area within one kilometer of another project's project area?",
+  "options": [
+   "Yes",
+   "No",
+   "N/A"
+  ]
+ },
+ {
+  "id": "t6.r1c0",
+  "sectionIndex": 8,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Justification — within one kilometer of another project",
+  "hint": "Justify the selection and describe how it was determined whether the project area was within one kilometer of another project’s project area."
+ },
+ {
+  "id": "cb-1970430044",
+  "sectionIndex": 8,
+  "kind": "choice",
+  "fill": "ai",
+  "label": "Does the project have the same project proponent as the other project?",
+  "options": [
+   "Yes",
+   "No",
+   "N/A"
+  ]
+ },
+ {
+  "id": "t7.r1c0",
+  "sectionIndex": 8,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Justification — same project proponent",
+  "hint": "Justify the selection and describe how it was determined whether the other project has the same project proponent."
+ },
+ {
+  "id": "cb695045998",
+  "sectionIndex": 8,
+  "kind": "choice",
+  "fill": "ai",
+  "label": "Is the project implementing the same project activity as the other project?",
+  "options": [
+   "Yes",
+   "No",
+   "N/A"
+  ]
+ },
+ {
+  "id": "t8.r1c0",
+  "sectionIndex": 8,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Justification — same project activity",
+  "hint": "Justify the selection and describe how it was determined whether the other project is implementing the same project activity."
+ },
+ {
+  "id": "cb-2123361572",
+  "sectionIndex": 8,
+  "kind": "choice",
+  "fill": "ai",
+  "label": "Is the project start date within two years of the other project's start date?",
+  "options": [
+   "Yes",
+   "No",
+   "N/A"
+  ]
+ },
+ {
+  "id": "t9.r1c0",
+  "sectionIndex": 8,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Justification — start dates within two years",
+  "hint": "Justify the selection and describe how it was determined whether the project start date is within two years of the other project’s project start date."
+ },
+ {
+  "id": "cb2145928397",
+  "sectionIndex": 8,
+  "kind": "choice",
+  "fill": "ai",
+  "label": "Does the summed capacity of the two projects exceed the methodology's capacity limit?",
+  "options": [
+   "Yes",
+   "No",
+   "N/A"
+  ]
+ },
+ {
+  "id": "t10.r1c0",
+  "sectionIndex": 8,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Justification — summed capacity over the limit",
+  "hint": "Justify the selection and describe how it was determined whether the combined capacity of the projects exceeds the capacity limit of the applied methodology."
+ },
+ {
+  "id": "t11.r0c1",
+  "sectionIndex": 9,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Organization name"
+ },
+ {
+  "id": "t11.r1c1",
+  "sectionIndex": 9,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Contact person"
+ },
+ {
+  "id": "t11.r2c1",
+  "sectionIndex": 9,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Title"
+ },
+ {
+  "id": "t11.r3c1",
+  "sectionIndex": 9,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Address"
+ },
+ {
+  "id": "t11.r4c1",
+  "sectionIndex": 9,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Telephone"
+ },
+ {
+  "id": "t11.r5c1",
+  "sectionIndex": 9,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Email",
+  "hint": "The email address domain must match that of the organization."
+ },
+ {
+  "id": "t12.r0c1",
+  "sectionIndex": 10,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Organization name"
+ },
+ {
+  "id": "t12.r1c1",
+  "sectionIndex": 10,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Role in the project"
+ },
+ {
+  "id": "t12.r2c1",
+  "sectionIndex": 10,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Contact person"
+ },
+ {
+  "id": "t12.r3c1",
+  "sectionIndex": 10,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Title"
+ },
+ {
+  "id": "t12.r4c1",
+  "sectionIndex": 10,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Address"
+ },
+ {
+  "id": "t12.r5c1",
+  "sectionIndex": 10,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Telephone"
+ },
+ {
+  "id": "t12.r6c1",
+  "sectionIndex": 10,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Email",
+  "hint": "The email address domain must match that of the organization."
+ },
+ {
+  "id": "t12.r7c1",
+  "sectionIndex": 10,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Description of involvement",
+  "hint": "Describe how the entity is involved with respect to implementation, management, and monitoring of the project."
+ },
+ {
+  "id": "t13.r0c1",
+  "sectionIndex": 13,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Project start date",
+  "hint": "DD-MMM-YYYY"
+ },
+ {
+  "id": "t14.r0c1",
+  "sectionIndex": 14,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Initial crediting period start date",
+  "hint": "DD-MMM-YYYY"
+ },
+ {
+  "id": "t15.r0c1",
+  "sectionIndex": 15,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Crediting period length — years, and how it conforms to the methodology",
+  "hint": "☐ Five years ☐ 20–100 years (specify below)Where a 20–100-year crediting period length is selected: state the crediting period length (e.g., 30 years).explain how the selected length conforms to the VCS Standard (for ARR or IFM projects with harvesting) or applied methodology (for REDD projects)."
+ },
+ {
+  "id": "t15.r1c1",
+  "sectionIndex": 15,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Start date of this crediting period",
+  "hint": "DD-MMM-YYYY"
+ },
+ {
+  "id": "t15.r2c1",
+  "sectionIndex": 15,
+  "kind": "text",
+  "fill": "ai",
+  "label": "End date of this crediting period",
+  "hint": "DD-MMM-YYYY"
+ },
+ {
+  "id": "t15.r3c1",
+  "sectionIndex": 15,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Crediting period number",
+  "hint": "Example: 3 (if renewed twice previously)"
+ },
+ {
+  "id": "t15.r4c1",
+  "sectionIndex": 15,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Maximum total project crediting period duration",
+  "hint": "Example: 15 years"
+ },
+ {
+  "id": "cb-664406677",
+  "sectionIndex": 15,
+  "kind": "choice",
+  "fill": "ai",
+  "label": "Crediting period length",
+  "options": [
+   "Five years",
+   "20–100 years (specify below)"
+  ]
+ },
+ {
+  "id": "cb-1335066188",
+  "sectionIndex": 16,
+  "kind": "choice",
+  "fill": "ai",
+  "label": "Project scale",
+  "options": [
+   "≤300 000 tCO2e/year (project)",
+   ">300 000 tCO2e/year (large project)"
+  ]
+ },
+ {
+  "id": "t16",
+  "sectionIndex": 16,
+  "kind": "list",
+  "fill": "system",
+  "columns": [
+   {
+    "label": "Vintage period start",
+    "hint": "DD-MMM-YYYY"
+   },
+   {
+    "label": "Vintage period end",
+    "hint": "31-DEC-YYYY"
+   },
+   {
+    "label": "Estimated net reductions and removals (tCO2e)"
+   }
+  ],
+  "label": "Table: Vintage period start | Vintage period end | Estimated net reductions and removals (tCO2e)"
+ },
+ {
+  "id": "t16.r5c1",
+  "sectionIndex": 16,
+  "kind": "text",
+  "fill": "system",
+  "label": "Total estimated net reductions and removals in this crediting period"
+ },
+ {
+  "id": "t16.r6c1",
+  "sectionIndex": 16,
+  "kind": "text",
+  "fill": "system",
+  "label": "Total number of years in this crediting period"
+ },
+ {
+  "id": "t16.r7c1",
+  "sectionIndex": 16,
+  "kind": "text",
+  "fill": "system",
+  "label": "Average annual net reductions and removals in this crediting period"
+ },
+ {
+  "id": "cb-1844849643",
+  "sectionIndex": 17,
+  "kind": "choice",
+  "fill": "ai",
+  "label": "Project design",
+  "options": [
+   "Single instance of a single project activity",
+   "Multiple instances of a single project activity",
+   "Multiple instances of multiple project activities",
+   "Grouped project",
+   "Expanding GCS project"
+  ]
+ },
+ {
+  "id": "t17",
+  "sectionIndex": 17,
+  "kind": "list",
+  "fill": "ai",
+  "columns": [
+   {
+    "label": "Project activity instance",
+    "hint": "State what is considered to be a project activity instance in the project.Examples: A cookstove, a waste treatment facility, a farm plot, a wind turbine"
+   },
+   {
+    "label": "Explanation",
+    "hint": "Explain how the project’s designation of an instance conforms to the definition of a project activity instance as set out in the VCS Program Definitions."
+   }
+  ],
+  "label": "Table: Project activity instance | Explanation"
+ },
+ {
+  "id": "t18",
+  "sectionIndex": 18,
+  "kind": "list",
+  "fill": "ai",
+  "columns": [
+   {
+    "label": "Eligibility area ID",
+    "hint": "[Project ID]_EA[Eligibility Area ID]For example: 9001_EA1"
+   },
+   {
+    "label": "Summary of characteristics",
+    "hint": "Describe the eligibility area’s characteristics, including:physical boundary of eligibility area.project activities carried out in eligibility area and the methodology(ies) applied.the initial project activity instances taking place in the eligibility area."
+   }
+  ],
+  "label": "Table: Eligibility area ID | Summary of characteristics"
+ },
+ {
+  "id": "t19.r0c1",
+  "sectionIndex": 18,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Eligibility area ID",
+  "hint": "State the eligibility area ID"
+ },
+ {
+  "id": "t19.r2c1",
+  "sectionIndex": 18,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Uniquely identifiable",
+  "hint": "State the criteria for ensuring that each instance is uniquely identifiable.Example: Each distributed cookstove has the project’s logo, a unique numeric code, and geodetic coordinates logged in a secure database.Each farm has a unique ID and is precisely delineated in an updated geolocation file at each verification event."
+ },
+ {
+  "id": "t19.r3c1",
+  "sectionIndex": 18,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Baseline scenario",
+  "hint": "State the criteria for ensuring that each instance shares the baseline scenario established for the initial instances in Section 3.4. Example: Each cookstove is distributed to households that use either three-stone fires or traditional charcoal stoves.Each new instance is within the same ecoregion and policy environment, and on lands with the same land tenure as the initial instances."
+ },
+ {
+  "id": "t19.r4c1",
+  "sectionIndex": 18,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Additionality",
+  "hint": "State the criteria for ensuring that each instance shares the same conditions as the initial instances in terms of the additionality demonstrated for the initial instances in Section 3.5.Example:All cookstoves are distributed free of cost.All farms added are smallholder farms facing knowledge barriers, where farmers have not received training to implement no-till, crop rotation, or drip irrigation systems."
+ },
+ {
+  "id": "t19.r5c1",
+  "sectionIndex": 18,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Technology or measure",
+  "hint": "State the criteria for ensuring that each instance shares the same technologies or measures.Example:All distributed cookstoves are portable, with a minimum efficiency of 40%.Only native species are planted, at no more than 1100 trees per hectare."
+ },
+ {
+  "id": "t19.r6c1",
+  "sectionIndex": 18,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Methodology applicability conditions",
+  "hint": "State the criteria for ensuring that each instance meets all the applicability conditions of the applied methodology. Example:The cookstoves are distributed to households and communities.The land cover of the farm is cropland."
+ },
+ {
+  "id": "t20.r0c1",
+  "sectionIndex": 19,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Conditions prior to project initiation",
+  "hint": "Describe the conditions existing in the project area prior to initiation of the project."
+ },
+ {
+  "id": "t20.r1c1",
+  "sectionIndex": 19,
+  "kind": "text",
+  "fill": "ai",
+  "label": "List of facilities, systems, and equipment",
+  "hint": "Include a list of the facilities, systems, and equipment in operation under the existing scenario prior to project initiation. Describe the types and levels of services provided by the existing facilities, systems, or equipment and explain how they are equivalent to what will be provided by the project."
+ },
+ {
+  "id": "t21.r0c1",
+  "sectionIndex": 19,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Ecosystem type",
+  "hint": "Describe the ecosystem type(s) existing in the project area prior to project initiation."
+ },
+ {
+  "id": "t21.r1c1",
+  "sectionIndex": 19,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Current and historical land use",
+  "hint": "Describe the current and historical land use of the project area."
+ },
+ {
+  "id": "t21.r2c1",
+  "sectionIndex": 19,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Current and historical environmental conditions of the project area",
+  "hint": "Describe the climate, hydrology, topography, soils, vegetation, and other relevant historic conditions of the project area."
+ },
+ {
+  "id": "t22.r0c1",
+  "sectionIndex": 21,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Technology, system, or equipment",
+  "hint": "State the name of the manufacturing or production technology, system, or equipment being used, modified, or installed."
+ },
+ {
+  "id": "t22.r1c1",
+  "sectionIndex": 21,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Age and average lifetime",
+  "hint": "State the age and average lifetime of the equipment, based on manufacturer specifications and industry standards."
+ },
+ {
+  "id": "t22.r2c1",
+  "sectionIndex": 21,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Technical specifications",
+  "hint": "State the existing and forecasted installed capacities, load factors, and efficiencies."
+ },
+ {
+  "id": "t22.r3c1",
+  "sectionIndex": 21,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Type and level of service provided",
+  "hint": "State the types and levels of services (in terms of mass or energy flows) provided by the technology, measure, or equipment and their relation, if any, to other manufacturing or production equipment and systems outside the project boundary."
+ },
+ {
+  "id": "t23",
+  "sectionIndex": 22,
+  "kind": "list",
+  "fill": "ai",
+  "columns": [
+   {
+    "label": "Date",
+    "hint": "DD-MMM-YYYY"
+   },
+   {
+    "label": "Milestone or action",
+    "hint": "Example: Purchase and transport of seedlings"
+   },
+   {
+    "label": "Description",
+    "hint": "Example: Seedings are to be purchased from the distributor and transported to the project area."
+   }
+  ],
+  "label": "Table: Date | Milestone or action | Description"
+ },
+ {
+  "id": "t24.r0c1",
+  "sectionIndex": 23,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Country",
+  "hint": "State the country."
+ },
+ {
+  "id": "t24.r1c1",
+  "sectionIndex": 23,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Region/state/province",
+  "hint": "State all applicable regions, states, and provinces."
+ },
+ {
+  "id": "t24.r2c1",
+  "sectionIndex": 23,
+  "kind": "text",
+  "fill": "ai",
+  "label": "District (if applicable)",
+  "hint": "State all applicable districts."
+ },
+ {
+  "id": "t24.r3c1",
+  "sectionIndex": 23,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Community/ municipality/city",
+  "hint": "State all applicable communities, municipalities, and cities."
+ },
+ {
+  "id": "t25",
+  "sectionIndex": 24,
+  "kind": "list",
+  "fill": "ai",
+  "columns": [
+   {
+    "label": "Name of law or regulatory framework",
+    "hint": "State the name of the law or regulatory framework."
+   },
+   {
+    "label": "Explanation of compliance",
+    "hint": "Explain how the project complies with the law or regulatory framework. Include a link to where the law or regulatory framework can be reviewed. Attach any evidence of compliance in an appendix."
+   }
+  ],
+  "label": "Table: Name of law or regulatory framework | Explanation of compliance"
+ },
+ {
+  "id": "cb-79917251",
+  "sectionIndex": 24,
+  "kind": "choice",
+  "fill": "person",
+  "label": "Is the project proponent or an authorized representative a politically exposed person?",
+  "options": [
+   "Yes",
+   "No"
+  ]
+ },
+ {
+  "id": "cb218015444",
+  "sectionIndex": 24,
+  "kind": "choice",
+  "fill": "person",
+  "label": "Is the project proponent or an authorized representative designated on international sanctions or watch lists?",
+  "options": [
+   "Yes",
+   "No"
+  ]
+ },
+ {
+  "id": "cb-1358345193",
+  "sectionIndex": 24,
+  "kind": "choice",
+  "fill": "person",
+  "label": "Is the project proponent or an authorized representative owned 50% or more by a sanctioned person or entity?",
+  "options": [
+   "Yes",
+   "No"
+  ]
+ },
+ {
+  "id": "cb-210651506",
+  "sectionIndex": 24,
+  "kind": "choice",
+  "fill": "person",
+  "label": "Is the project proponent or an authorized representative significantly controlled by a sanctioned person or entity?",
+  "options": [
+   "Yes",
+   "No"
+  ]
+ },
+ {
+  "id": "cb1656185402",
+  "sectionIndex": 26,
+  "kind": "choice",
+  "fill": "ai",
+  "label": "Is the project receiving or seeking credit with another GHG program for these reductions and removals?",
+  "options": [
+   "Yes",
+   "No"
+  ]
+ },
+ {
+  "id": "t26",
+  "sectionIndex": 26,
+  "kind": "list",
+  "fill": "ai",
+  "columns": [
+   {
+    "label": "Vintage period start",
+    "hint": "DD-MMM-YYYY"
+   },
+   {
+    "label": "Vintage period end",
+    "hint": "DD-MMM-YYYY"
+   },
+   {
+    "label": "Volume"
+   },
+   {
+    "label": "Serial number(s)"
+   },
+   {
+    "label": "Other relevant identification information"
+   }
+  ],
+  "label": "Table: Vintage period start | Vintage period end | Volume | Serial number(s) | Other relevant identification information"
+ },
+ {
+  "id": "t27.r0c1",
+  "sectionIndex": 26,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Name and contact information of program administrator",
+  "hint": "State the name and contact information of the program administrator."
+ },
+ {
+  "id": "t27.r1c1",
+  "sectionIndex": 26,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Details of participation",
+  "hint": "Describe the project’s participation in the program."
+ },
+ {
+  "id": "t27.r2c1",
+  "sectionIndex": 26,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Evidence of no double counting",
+  "hint": "Describe the evidence provided here and explain how it meets the requirements for such evidence set out in the VCS Standard. Attach evidence of no double counting in an appendix or as a separate document."
+ },
+ {
+  "id": "cb1509014247",
+  "sectionIndex": 27,
+  "kind": "choice",
+  "fill": "ai",
+  "label": "Has the project ever been registered with any other GHG program?",
+  "options": [
+   "Yes",
+   "No"
+  ]
+ },
+ {
+  "id": "t28.r0c1",
+  "sectionIndex": 27,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Name of other GHG program"
+ },
+ {
+  "id": "t28.r1c1",
+  "sectionIndex": 27,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Project ID",
+  "hint": "State the registration number or project ID of the project with the other GHG program."
+ },
+ {
+  "id": "t28.r2c1",
+  "sectionIndex": 27,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Date of project inactivity",
+  "hint": "DD-MMM-YYYY"
+ },
+ {
+  "id": "t28.r3c1",
+  "sectionIndex": 27,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Evidence that the project is considered inactive in the other GHG program",
+  "hint": "Explain how the project is considered inactive in the other GHG program (e.g., a withdrawn, inactive, or de-registered status, or other status or communication that indicates the project is no longer active). Attach evidence in an appendix or as a separate document."
+ },
+ {
+  "id": "cb-213127748",
+  "sectionIndex": 28,
+  "kind": "choice",
+  "fill": "ai",
+  "label": "Has the project been rejected by any other GHG program?",
+  "options": [
+   "Yes",
+   "No"
+  ]
+ },
+ {
+  "id": "t29.r0c1",
+  "sectionIndex": 28,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Name of other GHG program"
+ },
+ {
+  "id": "t29.r1c1",
+  "sectionIndex": 28,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Date of rejection",
+  "hint": "DD-MMM-YYYY"
+ },
+ {
+  "id": "t29.r2c1",
+  "sectionIndex": 28,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Reason for rejection"
+ },
+ {
+  "id": "t29.r3c1",
+  "sectionIndex": 28,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Any other relevant information"
+ },
+ {
+  "id": "cb688492230",
+  "sectionIndex": 30,
+  "kind": "choice",
+  "fill": "ai",
+  "label": "Are the reductions, removals or activities also included in an emissions trading program or binding emission limit?",
+  "options": [
+   "Yes",
+   "No"
+  ]
+ },
+ {
+  "id": "t30.r0c1",
+  "sectionIndex": 30,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Name and contact information of program or limit administrator"
+ },
+ {
+  "id": "t30.r1c1",
+  "sectionIndex": 30,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Details of participation",
+  "hint": "Describe the project’s participation in the program or limit."
+ },
+ {
+  "id": "t30.r2c1",
+  "sectionIndex": 30,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Project activities included",
+  "hint": "Describe the project activities that are included in the program or limit."
+ },
+ {
+  "id": "t30.r3c1",
+  "sectionIndex": 30,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Reductions and removals included",
+  "hint": "Include the scope, quantity, and any other relevant identification information for the reductions or removals that are included in the program or limit."
+ },
+ {
+  "id": "t30.r4c1",
+  "sectionIndex": 30,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Vintage period(s)",
+  "hint": "State the start and end dates of the vintage period(s) of the reductions and removals included in the program or limit."
+ },
+ {
+  "id": "t30.r5c1",
+  "sectionIndex": 30,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Evidence of no double counting",
+  "hint": "Describe the evidence provided to show no double counting and explain how it meets the requirements for such evidence set out in the VCS Standard. Attach evidence in an appendix or as a separate document."
+ },
+ {
+  "id": "cb-1861893482",
+  "sectionIndex": 31,
+  "kind": "choice",
+  "fill": "ai",
+  "label": "Has the activity sought, received or planned to receive credit from another GHG-related environmental credit system?",
+  "options": [
+   "Yes",
+   "No"
+  ]
+ },
+ {
+  "id": "t31.r0c1",
+  "sectionIndex": 31,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Name and contact information of credit system administrator"
+ },
+ {
+  "id": "t31.r1c1",
+  "sectionIndex": 31,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Details of participation",
+  "hint": "Describe the project’s participation in the GHG-related environmental credit system."
+ },
+ {
+  "id": "t31.r2c1",
+  "sectionIndex": 31,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Vintage period(s)",
+  "hint": "State the start and end dates of the vintage period(s) of the GHG-related environmental credits related to the project or project activity."
+ },
+ {
+  "id": "t31.r3c1",
+  "sectionIndex": 31,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Project activity scope",
+  "hint": "Describe the scope of the project activities that are included in the GHG-related environmental credit system."
+ },
+ {
+  "id": "t31.r4c1",
+  "sectionIndex": 31,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Other information",
+  "hint": "Include all other relevant identification information for GHG-related environmental credits related to the project or project activity."
+ },
+ {
+  "id": "t31.r5c1",
+  "sectionIndex": 31,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Evidence of no double counting",
+  "hint": "Describe the evidence and explain how it meets the requirements for such evidence set out in the VCS Standard. Attach evidence in an appendix or as a separate document."
+ },
+ {
+  "id": "cb821631530",
+  "sectionIndex": 32,
+  "kind": "choice",
+  "fill": "ai",
+  "label": "Do the project activities affect the emissions footprint of any products that are part of a supply chain?",
+  "options": [
+   "Yes",
+   "No"
+  ]
+ },
+ {
+  "id": "t32.r1c0",
+  "sectionIndex": 32,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Justification — buyer or seller in the supply chain",
+  "hint": "Justify the selection and describe how the selected response was determined."
+ },
+ {
+  "id": "cb-1986691712",
+  "sectionIndex": 32,
+  "kind": "choice",
+  "fill": "ai",
+  "label": "Are any project proponents or authorized representatives a buyer or seller of those products?",
+  "options": [
+   "Yes",
+   "No"
+  ]
+ },
+ {
+  "id": "t33.r1c0",
+  "sectionIndex": 32,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Justification — public statement on the website",
+  "hint": "Justify the selection and describe how the selected response was determined."
+ },
+ {
+  "id": "cb-319431264",
+  "sectionIndex": 32,
+  "kind": "choice",
+  "fill": "ai",
+  "label": "Has the proponent posted the required public statement about those products on its website?",
+  "options": [
+   "Yes",
+   "No"
+  ]
+ },
+ {
+  "id": "t35.r0c1",
+  "sectionIndex": 33,
+  "kind": "text",
+  "fill": "ai",
+  "label": "SD contribution number",
+  "hint": "State the ID number of this SD contribution (e.g., 1)"
+ },
+ {
+  "id": "t35.r1c1",
+  "sectionIndex": 33,
+  "kind": "text",
+  "fill": "ai",
+  "label": "SDG target",
+  "hint": "State the SDG name, target number, and text for this contribution, matching the exact name in the official list of indicators."
+ },
+ {
+  "id": "t35.r2c1",
+  "sectionIndex": 33,
+  "kind": "text",
+  "fill": "ai",
+  "label": "SD contribution indicator name",
+  "hint": "Select the type of indicator being used to quantify contributions: ☐ Official SDG indicator ☐ Project-specific indicator State the name of the indicator. For official SDG indicators, match the exact number and name in the official list of indicators.10"
+ },
+ {
+  "id": "t35.r3c1",
+  "sectionIndex": 33,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Indicator metadata",
+  "hint": "Briefly describe the indicator metadata. Include all information listed in the bullets below. Disaggregation is optional.Calculation (including frequency)UnitData sources (for the baseline and contributions)Baseline (number and year)Expected contributions (numbers and years)"
+ },
+ {
+  "id": "t35.r4c1",
+  "sectionIndex": 33,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Planned activities and expected contributions",
+  "hint": "Briefly describe the planned activities and how they are expected to contribute to sustainable development, measured by the selected indicator."
+ },
+ {
+  "id": "t35.r5c1",
+  "sectionIndex": 33,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Relevant national SDG objectives",
+  "hint": "Briefly describe any relevant national SDG objectives related to this activity. Include the national SDG objectives and source."
+ },
+ {
+  "id": "cb-870534847",
+  "sectionIndex": 33,
+  "kind": "choice",
+  "fill": "ai",
+  "label": "SD contribution indicator type",
+  "options": [
+   "Official SDG indicator",
+   "Project-specific indicator"
+  ]
+ },
+ {
+  "id": "cb965078494",
+  "sectionIndex": 36,
+  "kind": "choice",
+  "fill": "ai",
+  "label": "Will any information be excluded from the public version as commercially or program sensitive?",
+  "options": [
+   "Yes",
+   "No"
+  ]
+ },
+ {
+  "id": "t36.r0c1",
+  "sectionIndex": 40,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Stakeholder identification",
+  "hint": "Describe the process(es) used to identify stakeholders likely impacted by the project. List the stakeholders identified."
+ },
+ {
+  "id": "t36.r1c1",
+  "sectionIndex": 40,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Legal or customary tenure/access rights",
+  "hint": "Describe any legal or customary tenure or access rights to territories and resources, including collective and conflicting rights, held by stakeholders, Indigenous People (IPs), local communities (LCs), and customary rights holders."
+ },
+ {
+  "id": "t36.r2c1",
+  "sectionIndex": 40,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Stakeholder diversity and changes over time",
+  "hint": "Describe the social, economic, and cultural diversity within stakeholder groups, the differences and interactions between the stakeholder groups, and any changes in the make-up of each group over time."
+ },
+ {
+  "id": "t36.r3c1",
+  "sectionIndex": 40,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Expected changes in well-being",
+  "hint": "Describe the expected changes in well-being and other stakeholder characteristics relative to the baseline scenario, including changes to ecosystem services identified as important to stakeholders."
+ },
+ {
+  "id": "t36.r4c1",
+  "sectionIndex": 40,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Location of stakeholders",
+  "hint": "Describe the location of stakeholders, IPs, LCs, and customary rights holders, and areas outside the project area that are predicted to be impacted by the project."
+ },
+ {
+  "id": "t36.r5c1",
+  "sectionIndex": 40,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Location of resources",
+  "hint": "Describe the location of territories and resources which stakeholders own or to which they have customary access."
+ },
+ {
+  "id": "t37.r0c1",
+  "sectionIndex": 41,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Date of stakeholder consultation",
+  "hint": "DD-MMM-YYYY"
+ },
+ {
+  "id": "t37.r1c1",
+  "sectionIndex": 41,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Stakeholder engagement process before implementation of project activities",
+  "hint": "Describe the process to engage stakeholders in a culturally appropriate manner (e.g., dates of announcements or meetings, language, and gender sensitivity). Describe the process or methods used to document the outcomes."
+ },
+ {
+  "id": "t37.r2c1",
+  "sectionIndex": 41,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Consultation outcome before implementation of project activities",
+  "hint": "Include a summary of discussion on:consent to project design and implementation.risks, costs, and benefits of the project.all relevant laws and regulations covering workers’ rights in the host country.free, prior, and informed consent (FPIC).the VCS validation and verification process."
+ },
+ {
+  "id": "t37.r3c1",
+  "sectionIndex": 41,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Ongoing communication",
+  "hint": "Describe the mechanisms for ongoing communication (e.g., how stakeholders are kept updated, including dates of announcements, meetings, what language was used, and how communication was gender-sensitive) with stakeholders and how the mechanisms were established."
+ },
+ {
+  "id": "t37.r4c1",
+  "sectionIndex": 41,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Stakeholder input received before implementation of project activities",
+  "hint": "Describe how due account was taken of all input received during the consultation that occurred before implementation of project activities. Include details on any updates to the project design or justify why updates were not necessary or appropriate."
+ },
+ {
+  "id": "t38.r0c1",
+  "sectionIndex": 42,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Obtaining consent",
+  "hint": "Describe how consent to implement project activities was obtained from those concerned, including IPs, LCs, and customary rights holders, and explain how a transparent agreement was reached. Describe any ongoing or unresolved conflicts and justify how the project does not exacerbate nor influence the outcomes of unresolved conflicts."
+ },
+ {
+  "id": "t38.r1c1",
+  "sectionIndex": 42,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Outcome of FPIC process",
+  "hint": "Describe the outcome of the FPIC process, the transparent agreement, and the information disclosed prior to establishing a transparent agreement with those concerned, including IPs, LCs, and customary rights holders. Justify how the project has not encroached on land, relocated people without consent, nor forced physical or economic displacement."
+ },
+ {
+  "id": "t39.r0c1",
+  "sectionIndex": 43,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Development process",
+  "hint": "Describe the process used to develop the grievance redress procedure including processes for receiving, hearing, responding to, and attempting to resolve grievances within a reasonable time frame, taking into account culturally appropriate conflict resolution methods."
+ },
+ {
+  "id": "t39.r1c1",
+  "sectionIndex": 43,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Grievance redress procedure",
+  "hint": "Describe the grievance redress procedures developed with stakeholders."
+ },
+ {
+  "id": "t40",
+  "sectionIndex": 44,
+  "kind": "list",
+  "fill": "ai",
+  "columns": [
+   {
+    "label": "Comment received",
+    "hint": "Include a summary of comment received"
+   },
+   {
+    "label": "Actions taken",
+    "hint": "Include a summary of actions taken and any project design updates or justify why updates were not necessary or appropriate."
+   }
+  ],
+  "label": "Table: Comment received | Actions taken"
+ },
+ {
+  "id": "t41.r1c1",
+  "sectionIndex": 47,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Stakeholders’ well-being — Risks identified"
+ },
+ {
+  "id": "t41.r1c2",
+  "sectionIndex": 47,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Stakeholders’ well-being — Mitigation or preventive measure(s) taken"
+ },
+ {
+  "id": "t41.r2c1",
+  "sectionIndex": 47,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Stakeholder participation — Risks identified"
+ },
+ {
+  "id": "t41.r2c2",
+  "sectionIndex": 47,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Stakeholder participation — Mitigation or preventive measure(s) taken"
+ },
+ {
+  "id": "t41.r3c1",
+  "sectionIndex": 47,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Working conditions — Risks identified"
+ },
+ {
+  "id": "t41.r3c2",
+  "sectionIndex": 47,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Working conditions — Mitigation or preventive measure(s) taken"
+ },
+ {
+  "id": "t41.r4c1",
+  "sectionIndex": 47,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Safety of women and girls — Risks identified"
+ },
+ {
+  "id": "t41.r4c2",
+  "sectionIndex": 47,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Safety of women and girls — Mitigation or preventive measure(s) taken"
+ },
+ {
+  "id": "t41.r5c1",
+  "sectionIndex": 47,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Safety of minority and marginalized groups, including children — Risks identified"
+ },
+ {
+  "id": "t41.r5c2",
+  "sectionIndex": 47,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Safety of minority and marginalized groups, including children — Mitigation or preventive measure(s) taken"
+ },
+ {
+  "id": "t41.r6c1",
+  "sectionIndex": 47,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Pollutants (air, noise, discharges to water, generation of waste, and release of hazardous materials and chemical pesticides and fertilizers) — Risks identified"
+ },
+ {
+  "id": "t41.r6c2",
+  "sectionIndex": 47,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Pollutants (air, noise, discharges to water, generation of waste, and release of hazardous materials and chemical pesticides and fertilizers) — Mitigation or preventive measure(s) taken"
+ },
+ {
+  "id": "t42.r1c1",
+  "sectionIndex": 49,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Discrimination — Risks identified"
+ },
+ {
+  "id": "t42.r1c2",
+  "sectionIndex": 49,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Discrimination — Mitigation or preventive measure(s) taken"
+ },
+ {
+  "id": "t42.r2c1",
+  "sectionIndex": 49,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Sexual harassment — Risks identified"
+ },
+ {
+  "id": "t42.r2c2",
+  "sectionIndex": 49,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Sexual harassment — Mitigation or preventive measure(s) taken"
+ },
+ {
+  "id": "t42.r3c1",
+  "sectionIndex": 49,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Equal pay for equal work — Risks identified"
+ },
+ {
+  "id": "t42.r3c2",
+  "sectionIndex": 49,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Equal pay for equal work — Mitigation or preventive measure(s) taken"
+ },
+ {
+  "id": "t42.r4c1",
+  "sectionIndex": 49,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Gender equity in labor and work — Risks identified"
+ },
+ {
+  "id": "t42.r4c2",
+  "sectionIndex": 49,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Gender equity in labor and work — Mitigation or preventive measure(s) taken"
+ },
+ {
+  "id": "t42.r5c1",
+  "sectionIndex": 49,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Forced labor — Risks identified"
+ },
+ {
+  "id": "t42.r5c2",
+  "sectionIndex": 49,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Forced labor — Mitigation or preventive measure(s) taken"
+ },
+ {
+  "id": "t42.r6c1",
+  "sectionIndex": 49,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Child labor — Risks identified"
+ },
+ {
+  "id": "t42.r6c2",
+  "sectionIndex": 49,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Child labor — Mitigation or preventive measure(s) taken"
+ },
+ {
+  "id": "t42.r7c1",
+  "sectionIndex": 49,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Human trafficking — Risks identified"
+ },
+ {
+  "id": "t42.r7c2",
+  "sectionIndex": 49,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Human trafficking — Mitigation or preventive measure(s) taken"
+ },
+ {
+  "id": "t43",
+  "sectionIndex": 50,
+  "kind": "list",
+  "fill": "ai",
+  "columns": [
+   {
+    "label": "Risks identified"
+   },
+   {
+    "label": "Mitigation or preventive measure(s) taken"
+   }
+  ],
+  "label": "Table: Risks identified | Mitigation or preventive measure(s) taken"
+ },
+ {
+  "id": "t44",
+  "sectionIndex": 51,
+  "kind": "list",
+  "fill": "ai",
+  "columns": [
+   {
+    "label": "Risks identified"
+   },
+   {
+    "label": "Mitigation(s) or preventive measure taken"
+   }
+  ],
+  "label": "Table: Risks identified | Mitigation(s) or preventive measure taken"
+ },
+ {
+  "id": "t45",
+  "sectionIndex": 52,
+  "kind": "list",
+  "fill": "ai",
+  "columns": [
+   {
+    "label": "Risks identified"
+   },
+   {
+    "label": "Mitigation or preventive measure(s) taken"
+   }
+  ],
+  "label": "Table: Risks identified | Mitigation or preventive measure(s) taken"
+ },
+ {
+  "id": "t46.r0c1",
+  "sectionIndex": 53,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Process used to design the benefit-sharing agreement",
+  "hint": "Describe the process used to develop the benefit-sharing agreement with the affected stakeholder groups."
+ },
+ {
+  "id": "t46.r1c1",
+  "sectionIndex": 53,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Summary of the benefit-sharing agreement",
+  "hint": "Describe the benefit-sharing agreement. If affected stakeholder groups wish to keep elements of the agreement private, attach the full arrangement as a commercially sensitive document. The project proponent must justify that the community wishes to keep this information private."
+ },
+ {
+  "id": "t46.r2c1",
+  "sectionIndex": 53,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Approval and dissemination of benefit-sharing agreement",
+  "hint": "Explain how the benefit-sharing agreement was agreed upon by the affected stakeholder groups and justify how it was shared in a culturally appropriate manner. Explain how the agreement is readily accessible should stakeholders wish to review it."
+ },
+ {
+  "id": "t47.r1c1",
+  "sectionIndex": 54,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Impacts on biodiversity and ecosystems — Risks identified"
+ },
+ {
+  "id": "t47.r1c2",
+  "sectionIndex": 54,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Impacts on biodiversity and ecosystems — Mitigation or preventive measure(s) taken"
+ },
+ {
+  "id": "t47.r2c1",
+  "sectionIndex": 54,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Soil degradation and soil erosion — Risks identified"
+ },
+ {
+  "id": "t47.r2c2",
+  "sectionIndex": 54,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Soil degradation and soil erosion — Mitigation or preventive measure(s) taken"
+ },
+ {
+  "id": "t47.r3c1",
+  "sectionIndex": 54,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Water consumption and stress — Risks identified"
+ },
+ {
+  "id": "t47.r3c2",
+  "sectionIndex": 54,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Water consumption and stress — Mitigation or preventive measure(s) taken"
+ },
+ {
+  "id": "cb402653401",
+  "sectionIndex": 55,
+  "kind": "choice",
+  "fill": "ai",
+  "label": "Is the project located in or adjacent to habitats for rare, threatened or endangered species?",
+  "options": [
+   "Yes",
+   "No"
+  ]
+ },
+ {
+  "id": "t48.r0c1",
+  "sectionIndex": 55,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Species and habitat",
+  "hint": "Include a list of all rare, threatened, or endangered species and the habitat(s) that the project is located in or adjacent to. Explain how the project will not adversely impact habitats and areas needed for habitat connectivity for rare, threatened, or endangered species."
+ },
+ {
+  "id": "t48.r1c1",
+  "sectionIndex": 55,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Areas needed for habitat connectivity",
+  "hint": "Explain how the project will not adversely impact areas needed for habitat connectivity."
+ },
+ {
+  "id": "t49.r1c1",
+  "sectionIndex": 55,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Habitats for rare, threatened, and endangered species — Risks identified"
+ },
+ {
+  "id": "t49.r1c2",
+  "sectionIndex": 55,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Habitats for rare, threatened, and endangered species — Mitigation or preventive measure(s) taken"
+ },
+ {
+  "id": "t49.r2c1",
+  "sectionIndex": 55,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Areas for habitat connectivity — Risks identified"
+ },
+ {
+  "id": "t49.r2c2",
+  "sectionIndex": 55,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Areas for habitat connectivity — Mitigation or preventive measure(s) taken"
+ },
+ {
+  "id": "t50",
+  "sectionIndex": 56,
+  "kind": "list",
+  "fill": "ai",
+  "columns": [
+   {
+    "label": "Species introduced"
+   },
+   {
+    "label": "Classification"
+   },
+   {
+    "label": "Justification for use"
+   },
+   {
+    "label": "Adverse effects and mitigation"
+   }
+  ],
+  "label": "Table: Species introduced | Classification | Justification for use | Adverse effects and mitigation"
+ },
+ {
+  "id": "t51",
+  "sectionIndex": 56,
+  "kind": "list",
+  "fill": "ai",
+  "columns": [
+   {
+    "label": "Existing invasive species"
+   },
+   {
+    "label": "Mitigation measures to prevent the spread or continued existence of invasive species"
+   }
+  ],
+  "label": "Table: Existing invasive species | Mitigation measures to prevent the spread or continued existence of invasive species"
+ },
+ {
+  "id": "t52",
+  "sectionIndex": 56,
+  "kind": "list",
+  "fill": "ai",
+  "columns": [
+   {
+    "label": "Risks identified"
+   },
+   {
+    "label": "Mitigation or preventive measure(s) taken"
+   }
+  ],
+  "label": "Table: Risks identified | Mitigation or preventive measure(s) taken"
+ },
+ {
+  "id": "t53",
+  "sectionIndex": 57,
+  "kind": "list",
+  "fill": "ai",
+  "columns": [
+   {
+    "label": "Risks identified"
+   },
+   {
+    "label": "Mitigation or preventive measure(s) taken"
+   }
+  ],
+  "label": "Table: Risks identified | Mitigation or preventive measure(s) taken"
+ },
+ {
+  "id": "t54",
+  "sectionIndex": 59,
+  "kind": "list",
+  "fill": "ai",
+  "columns": [
+   {
+    "label": "Type",
+    "options": [
+     "Methodology",
+     "Module",
+     "Tool"
+    ]
+   },
+   {
+    "label": "Methodology, module, or tool ID number",
+    "hint": "Example: VM0042"
+   },
+   {
+    "label": "Version",
+    "hint": "Example:v2.2"
+   },
+   {
+    "label": "Name",
+    "hint": "Example: Improved Agricultural Land Management"
+   }
+  ],
+  "label": "Table: Type | Methodology, module, or tool ID number | Version | Name"
+ },
+ {
+  "id": "t55.r1c1",
+  "sectionIndex": 61,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Geographic eligibility",
+  "hint": "If no geographic applicability conditions are specified in the applied methodology, explain whether the project meets the default eligibility set out in the VCS Standard, Table 1."
+ },
+ {
+  "id": "cb-1866137658",
+  "sectionIndex": 61,
+  "kind": "choice",
+  "fill": "ai",
+  "label": "Are all applied methodologies listed on the Verra website?",
+  "options": [
+   "Yes",
+   "No"
+  ]
+ },
+ {
+  "id": "cb951821494",
+  "sectionIndex": 61,
+  "kind": "choice",
+  "fill": "ai",
+  "label": "Will all applied methodologies, modules and tools be active on the date the project request is submitted?",
+  "options": [
+   "Yes",
+   "No"
+  ]
+ },
+ {
+  "id": "cb1554036573",
+  "sectionIndex": 61,
+  "kind": "choice",
+  "fill": "ai",
+  "label": "Is the project applying a methodology with a capacity limit? (methodology section)",
+  "options": [
+   "Yes",
+   "No"
+  ]
+ },
+ {
+  "id": "t56",
+  "sectionIndex": 62,
+  "kind": "list",
+  "fill": "ai",
+  "columns": [
+   {
+    "label": "Applicability condition",
+    "hint": "State the first applicability condition for the methodology, module, or tool"
+   },
+   {
+    "label": "Justification of conformance",
+    "hint": "Justify how the project conforms to this applicability condition."
+   }
+  ],
+  "label": "Table: Applicability condition | Justification of conformance"
+ },
+ {
+  "id": "t56.r0c0",
+  "sectionIndex": 62,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Methodology, module, or tool",
+  "hint": "Methodology, module, or tool ID: [State methodology ID (e.g.,: VM0042)]"
+ },
+ {
+  "id": "t57.r1c1",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Aboveground woody biomass — Included?"
+ },
+ {
+  "id": "t57.r1c2",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Aboveground woody biomass — Explanation"
+ },
+ {
+  "id": "t57.r2c1",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Aboveground non-woody biomass — Included?"
+ },
+ {
+  "id": "t57.r2c2",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Aboveground non-woody biomass — Explanation"
+ },
+ {
+  "id": "t57.r3c1",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Belowground woody biomass — Included?"
+ },
+ {
+  "id": "t57.r3c2",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Belowground woody biomass — Explanation"
+ },
+ {
+  "id": "t57.r4c1",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Belowground non-woody biomass — Included?"
+ },
+ {
+  "id": "t57.r4c2",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Belowground non-woody biomass — Explanation"
+ },
+ {
+  "id": "t57.r5c1",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Dead wood — Included?"
+ },
+ {
+  "id": "t57.r5c2",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Dead wood — Explanation"
+ },
+ {
+  "id": "t57.r6c1",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Litter — Included?"
+ },
+ {
+  "id": "t57.r6c2",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Litter — Explanation"
+ },
+ {
+  "id": "t57.r7c1",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Soil organic carbon (SOC) — Included?"
+ },
+ {
+  "id": "t57.r7c2",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Soil organic carbon (SOC) — Explanation"
+ },
+ {
+  "id": "t57.r8c1",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Wood products — Included?"
+ },
+ {
+  "id": "t57.r8c2",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Wood products — Explanation"
+ },
+ {
+  "id": "t58.r1c1",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Baseline / Source/Sink 1 / CO2 — Source/Sink",
+  "hint": "Source/Sink 1"
+ },
+ {
+  "id": "t58.r1c2",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Baseline / Source/Sink 1 / CO2 — Type",
+  "hint": "Source or Sink"
+ },
+ {
+  "id": "t58.r1c4",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Baseline / Source/Sink 1 / CO2 — Included?"
+ },
+ {
+  "id": "t58.r1c5",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Baseline / Source/Sink 1 / CO2 — Explanation"
+ },
+ {
+  "id": "t58.r2c4",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Baseline / Source/Sink 1 / CH4 — Included?"
+ },
+ {
+  "id": "t58.r2c5",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Baseline / Source/Sink 1 / CH4 — Explanation"
+ },
+ {
+  "id": "t58.r3c4",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Baseline / Source/Sink 1 / N2O — Included?"
+ },
+ {
+  "id": "t58.r3c5",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Baseline / Source/Sink 1 / N2O — Explanation"
+ },
+ {
+  "id": "t58.r4c4",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Baseline / Source/Sink 1 / Other — Included?"
+ },
+ {
+  "id": "t58.r4c5",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Baseline / Source/Sink 1 / Other — Explanation"
+ },
+ {
+  "id": "t58.r5c1",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Baseline / Source/Sink 2 / CO2 — Source/Sink",
+  "hint": "Source/Sink 2"
+ },
+ {
+  "id": "t58.r5c2",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Baseline / Source/Sink 2 / CO2 — Type",
+  "hint": "Source or Sink"
+ },
+ {
+  "id": "t58.r5c4",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Baseline / Source/Sink 2 / CO2 — Included?"
+ },
+ {
+  "id": "t58.r5c5",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Baseline / Source/Sink 2 / CO2 — Explanation"
+ },
+ {
+  "id": "t58.r6c4",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Baseline / Source/Sink 2 / CH4 — Included?"
+ },
+ {
+  "id": "t58.r6c5",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Baseline / Source/Sink 2 / CH4 — Explanation"
+ },
+ {
+  "id": "t58.r7c4",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Baseline / Source/Sink 2 / N2O — Included?"
+ },
+ {
+  "id": "t58.r7c5",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Baseline / Source/Sink 2 / N2O — Explanation"
+ },
+ {
+  "id": "t58.r8c4",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Baseline / Source/Sink 2 / Other — Included?"
+ },
+ {
+  "id": "t58.r8c5",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Baseline / Source/Sink 2 / Other — Explanation"
+ },
+ {
+  "id": "t58.r9c1",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Project / Source/Sink 1 / CO2 — Source/Sink",
+  "hint": "Source/Sink 1"
+ },
+ {
+  "id": "t58.r9c2",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Project / Source/Sink 1 / CO2 — Type",
+  "hint": "Source or Sink"
+ },
+ {
+  "id": "t58.r9c4",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Project / Source/Sink 1 / CO2 — Included?"
+ },
+ {
+  "id": "t58.r9c5",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Project / Source/Sink 1 / CO2 — Explanation"
+ },
+ {
+  "id": "t58.r10c4",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Project / Source/Sink 1 / CH4 — Included?"
+ },
+ {
+  "id": "t58.r10c5",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Project / Source/Sink 1 / CH4 — Explanation"
+ },
+ {
+  "id": "t58.r11c4",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Project / Source/Sink 1 / N2O — Included?"
+ },
+ {
+  "id": "t58.r11c5",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Project / Source/Sink 1 / N2O — Explanation"
+ },
+ {
+  "id": "t58.r12c4",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Project / Source/Sink 1 / Other — Included?"
+ },
+ {
+  "id": "t58.r12c5",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Project / Source/Sink 1 / Other — Explanation"
+ },
+ {
+  "id": "t58.r13c1",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Project / Source/Sink 2 / CO2 — Source/Sink",
+  "hint": "Source/Sink 2"
+ },
+ {
+  "id": "t58.r13c2",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Project / Source/Sink 2 / CO2 — Type",
+  "hint": "Source or Sink"
+ },
+ {
+  "id": "t58.r13c4",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Project / Source/Sink 2 / CO2 — Included?"
+ },
+ {
+  "id": "t58.r13c5",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Project / Source/Sink 2 / CO2 — Explanation"
+ },
+ {
+  "id": "t58.r14c4",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Project / Source/Sink 2 / CH4 — Included?"
+ },
+ {
+  "id": "t58.r14c5",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Project / Source/Sink 2 / CH4 — Explanation"
+ },
+ {
+  "id": "t58.r15c4",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Project / Source/Sink 2 / N2O — Included?"
+ },
+ {
+  "id": "t58.r15c5",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Project / Source/Sink 2 / N2O — Explanation"
+ },
+ {
+  "id": "t58.r16c4",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Project / Source/Sink 2 / Other — Included?"
+ },
+ {
+  "id": "t58.r16c5",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Project / Source/Sink 2 / Other — Explanation"
+ },
+ {
+  "id": "t58.r17c1",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Leakage / Source 1 / CO2 — Source/Sink",
+  "hint": "Source 1"
+ },
+ {
+  "id": "t58.r17c2",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Leakage / Source 1 / CO2 — Type",
+  "hint": "Source"
+ },
+ {
+  "id": "t58.r17c4",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Leakage / Source 1 / CO2 — Included?"
+ },
+ {
+  "id": "t58.r17c5",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Leakage / Source 1 / CO2 — Explanation"
+ },
+ {
+  "id": "t58.r18c4",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Leakage / Source 1 / CH4 — Included?"
+ },
+ {
+  "id": "t58.r18c5",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Leakage / Source 1 / CH4 — Explanation"
+ },
+ {
+  "id": "t58.r19c4",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Leakage / Source 1 / N2O — Included?"
+ },
+ {
+  "id": "t58.r19c5",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Leakage / Source 1 / N2O — Explanation"
+ },
+ {
+  "id": "t58.r20c4",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Leakage / Source 1 / Other — Included?"
+ },
+ {
+  "id": "t58.r20c5",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Leakage / Source 1 / Other — Explanation"
+ },
+ {
+  "id": "t58.r21c1",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Leakage / Source 2 / CO2 — Source/Sink",
+  "hint": "Source 2"
+ },
+ {
+  "id": "t58.r21c2",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Leakage / Source 2 / CO2 — Type",
+  "hint": "Source"
+ },
+ {
+  "id": "t58.r21c4",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Leakage / Source 2 / CO2 — Included?"
+ },
+ {
+  "id": "t58.r21c5",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Leakage / Source 2 / CO2 — Explanation"
+ },
+ {
+  "id": "t58.r22c4",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Leakage / Source 2 / CH4 — Included?"
+ },
+ {
+  "id": "t58.r22c5",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Leakage / Source 2 / CH4 — Explanation"
+ },
+ {
+  "id": "t58.r23c4",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Leakage / Source 2 / N2O — Included?"
+ },
+ {
+  "id": "t58.r23c5",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Leakage / Source 2 / N2O — Explanation"
+ },
+ {
+  "id": "t58.r24c4",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Leakage / Source 2 / Other — Included?"
+ },
+ {
+  "id": "t58.r24c5",
+  "sectionIndex": 63,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Leakage / Source 2 / Other — Explanation"
+ },
+ {
+  "id": "t59.r0c1",
+  "sectionIndex": 64,
+  "kind": "text",
+  "fill": "ai",
+  "label": "De minimis threshold",
+  "hint": "State the de minimis threshold specified in the applied methodology(ies). If no threshold is specified, use 5%."
+ },
+ {
+  "id": "t59.r1c1",
+  "sectionIndex": 64,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Threshold applicability",
+  "hint": "If applicable, state the methodology, project activity, or sources to which the threshold applies. Example: Emissions for fuel transport distance under VM0044"
+ },
+ {
+  "id": "t60",
+  "sectionIndex": 64,
+  "kind": "list",
+  "fill": "ai",
+  "columns": [
+   {
+    "label": "Period type",
+    "options": [
+     "Project crediting period",
+     "Baseline validity period",
+     "Other (period specified in methodology)"
+    ]
+   },
+   {
+    "label": "Date from",
+    "hint": "DD-MMM-YYYY"
+   },
+   {
+    "label": "Date to",
+    "hint": "DD-MMM-YYYY"
+   },
+   {
+    "label": "Reductions and removals generated",
+    "hint": "State the ex-ante estimated reductions and removals expected to be generated across the same period."
+   }
+  ],
+  "label": "Table: Period type | Date from | Date to | Reductions and removals generated"
+ },
+ {
+  "id": "t61.r0c1",
+  "sectionIndex": 64,
+  "kind": "text",
+  "fill": "ai",
+  "label": "GHG source/ carbon pool",
+  "hint": "State the name of the GHG source/carbon pool or sink."
+ },
+ {
+  "id": "t61.r1c1",
+  "sectionIndex": 64,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Quantification",
+  "hint": "Describe the procedures and equations used to estimate the ex-ante increase in GHG emissions or decrease in carbon stocks from this GHG source or carbon pool across the period specified above in accordance with the applied methodology. Include references to all tools, methodologies, and/or data sources used to estimate the de minimis emissions and determine whether the source or pool may be excluded.Include all relevant equations and provide sufficient information to allow the reader to reproduce the results. Include all de minimis calculations in the separate GHG emission reduction and carbon"
+ },
+ {
+  "id": "t61.r2c1",
+  "sectionIndex": 64,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Result",
+  "hint": "State the result (in tCO2e)."
+ },
+ {
+  "id": "t62.r1c0",
+  "sectionIndex": 64,
+  "kind": "text",
+  "fill": "ai",
+  "label": "De minimis justification",
+  "hint": "Justify how the project conforms to the de minimis threshold by including a demonstration that the sum of all relative contributions from the de minimis GHG sources and carbon pools across the specific period is less than or equal to the applicable de minimis threshold by comparing it to the reductions and removals generated across the same period. For projects with more than one applicable de minimis threshold, include a demonstration of conformance to each threshold."
+ },
+ {
+  "id": "t64.r0c1",
+  "sectionIndex": 66,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Steps taken to reassess validity of baseline scenario",
+  "hint": "Describe the steps taken to reassess the validity of the original baseline scenario, including a demonstration of each step. Include all relevant references. Describe how the impact of any new national or sectoral policy and changes in conditions relevant to the project activity were evaluated."
+ },
+ {
+  "id": "cb1993445722",
+  "sectionIndex": 66,
+  "kind": "choice",
+  "fill": "ai",
+  "label": "Is the baseline scenario still valid?",
+  "options": [
+   "Yes",
+   "No",
+   "N/A"
+  ]
+ },
+ {
+  "id": "cb972718137",
+  "sectionIndex": 68,
+  "kind": "choice",
+  "fill": "ai",
+  "label": "Are the project activities mandated by any law or regulatory framework?",
+  "options": [
+   "Yes",
+   "No"
+  ]
+ },
+ {
+  "id": "cb304899260",
+  "sectionIndex": 68,
+  "kind": "choice",
+  "fill": "ai",
+  "label": "Is the project located in a high-income country?",
+  "options": [
+   "Yes",
+   "No"
+  ]
+ },
+ {
+  "id": "cb166220305",
+  "sectionIndex": 68,
+  "kind": "choice",
+  "fill": "ai",
+  "label": "Are laws that mandate the project activities systematically enforced?",
+  "options": [
+   "Yes",
+   "No"
+  ]
+ },
+ {
+  "id": "t65",
+  "sectionIndex": 68,
+  "kind": "list",
+  "fill": "ai",
+  "columns": [
+   {
+    "label": "Name of law or regulatory framework",
+    "hint": "Include the name of the law or regulatory framework"
+   },
+   {
+    "label": "Explanation of how it applies to the project",
+    "hint": "Explain whether and how implementation of the project activity is mandated by this law or regulatory framework.Where the law or regulatory framework explicitly allows or incorporates the use of carbon credits, explain how it is applicable to the project and therefore does not need to be considered in the demonstration of regulatory surplus.For project activities located in high-middle-, low-middle-, and low-income countries, justify that the law or regulatory framework is not systematically enforced, evidenced by authoritative and up-to-date information relevant to the project activities.Inclu"
+   }
+  ],
+  "label": "Table: Name of law or regulatory framework | Explanation of how it applies to the project"
+ },
+ {
+  "id": "t66.r0c1",
+  "sectionIndex": 69,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Method applied",
+  "hint": "State which additionality method(s) have been used to demonstrate additionality (i.e., barrier, investment, positive list, performance benchmark)"
+ },
+ {
+  "id": "t68.r0c1",
+  "sectionIndex": 70,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Reference number",
+  "hint": "Include a reference number for the deviation (e.g., MD1)."
+ },
+ {
+  "id": "t68.r1c1",
+  "sectionIndex": 70,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Title of deviation",
+  "hint": "Include a short title of the deviation."
+ },
+ {
+  "id": "t68.r2c1",
+  "sectionIndex": 70,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Methodology, module, or tool details",
+  "hint": "State the name of the applied methodology, module, or tool, the version number, and the section numbers that the project is deviating from."
+ },
+ {
+  "id": "t68.r3c1",
+  "sectionIndex": 70,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Description of deviation",
+  "hint": "Describe the deviation applied."
+ },
+ {
+  "id": "t68.r4c1",
+  "sectionIndex": 70,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Justification for the deviation",
+  "hint": "Explain why the deviation was applied and justify why it was necessary."
+ },
+ {
+  "id": "t68.r5c1",
+  "sectionIndex": 70,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Conformance to VCS Program rules",
+  "hint": "Explain how the deviation conforms to the VCS Program rules, including how the deviation:will not negatively impact the conservativeness of the quantification of reductions or removals, or how it results in increased accuracy. relates only to the criteria and procedures for monitoring or measurement and does not relate to any other part of the methodology."
+ },
+ {
+  "id": "t69",
+  "sectionIndex": 76,
+  "kind": "list",
+  "fill": "ai",
+  "columns": [
+   {
+    "label": "Non-permanence risk rating(s) (%)",
+    "hint": "Example: 20%"
+   },
+   {
+    "label": "Applicability",
+    "hint": "Examples: This non-permanence risk rating applies to reductions and removals generated under VM0042. This non-permanence risk rating applies to reductions and removals generated in Brazil."
+   }
+  ],
+  "label": "Table: Non-permanence risk rating(s) (%) | Applicability"
+ },
+ {
+  "id": "cb76871779",
+  "sectionIndex": 76,
+  "kind": "choice",
+  "fill": "ai",
+  "label": "Has the project been approved to participate in Verra's durability pilot?",
+  "options": [
+   "Yes",
+   "No"
+  ]
+ },
+ {
+  "id": "t70",
+  "sectionIndex": 77,
+  "kind": "list",
+  "fill": "system",
+  "columns": [
+   {
+    "label": "Country",
+    "hint": "Example: USA"
+   },
+   {
+    "label": "Methodology",
+    "hint": "Example: VM0010"
+   },
+   {
+    "label": "Net baseline carbon stock change (tCO2e)",
+    "hint": "Example: 10 000"
+   },
+   {
+    "label": "Net project carbon stock change (tCO2e)",
+    "hint": "Example: 20 000"
+   },
+   {
+    "label": "Risk rating (%)",
+    "hint": "Example: 15%"
+   },
+   {
+    "label": "Buffer pool allocation (reductions)",
+    "hint": "Example: 1500"
+   },
+   {
+    "label": "Buffer pool allocation (removals)",
+    "hint": "Example: 3000"
+   },
+   {
+    "label": "Total buffer pool allocation",
+    "hint": "Example:4500"
+   }
+  ],
+  "label": "Table: Country | Methodology | Net baseline carbon stock change (tCO2e) | Net project carbon stock change (tCO2e) | Risk rating (%) | Buffer pool allocation (reductions) | Buffer pool allocation (removals) | Total buffer pool allocation"
+ },
+ {
+  "id": "t71",
+  "sectionIndex": 77,
+  "kind": "list",
+  "fill": "system",
+  "columns": [
+   {
+    "label": "Country",
+    "hint": "Example: USA"
+   },
+   {
+    "label": "Methodology",
+    "hint": "Example: VM0010"
+   },
+   {
+    "label": "Net carbon stock change (tCO2e)",
+    "hint": "Example: 30 000"
+   },
+   {
+    "label": "Risk rating (%)",
+    "hint": "Example: 15%"
+   },
+   {
+    "label": "Total buffer pool allocation",
+    "hint": "Example:4500"
+   }
+  ],
+  "label": "Table: Country | Methodology | Net carbon stock change (tCO2e) | Risk rating (%) | Total buffer pool allocation"
+ },
+ {
+  "id": "t73.r0c1",
+  "sectionIndex": 78,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Long-term average (LTA) (tCO2e)"
+ },
+ {
+  "id": "t73.r2c1",
+  "sectionIndex": 78,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Include the expected total GHG benefit to date (tCO2e)"
+ },
+ {
+  "id": "cb548041549",
+  "sectionIndex": 78,
+  "kind": "choice",
+  "fill": "ai",
+  "label": "Has the LTA been updated based on monitored data, where relevant?",
+  "options": [
+   "Yes",
+   "No"
+  ]
+ },
+ {
+  "id": "cb1747538500",
+  "sectionIndex": 78,
+  "kind": "choice",
+  "fill": "ai",
+  "label": "Is the number of GHG credits issued below the LTA?",
+  "options": [
+   "Yes",
+   "No"
+  ]
+ },
+ {
+  "id": "t75",
+  "sectionIndex": 81,
+  "kind": "list",
+  "fill": "system",
+  "columns": [
+   {
+    "label": "Vintage period start",
+    "hint": "DD-MMM-YYYYExample: 15-MAR-2025"
+   },
+   {
+    "label": "Vintage period end",
+    "hint": "DD-MMM-YYYYExample: 31-DEC-2025"
+   },
+   {
+    "label": "Estimated baseline emissions (tCO2e)",
+    "hint": "Example: 50 000"
+   },
+   {
+    "label": "Estimated project emissions (tCO2e)",
+    "hint": "Example: 30 000"
+   },
+   {
+    "label": "Estimated leakage emissions (tCO2e)",
+    "hint": "Example: 2500"
+   },
+   {
+    "label": "Total buffer pool allocation (tCO2e)",
+    "hint": "Example:1000"
+   },
+   {
+    "label": "Estimated net reductions minus buffer pool allocation (tCO2e)",
+    "hint": "Example: 8250"
+   },
+   {
+    "label": "Estimated net removals minus buffer pool allocation (tCO2e)",
+    "hint": "Example: 8250"
+   },
+   {
+    "label": "Total estimated net reductions and removals minus buffer pool allocation (tCO2e)",
+    "hint": "Example: 16 500"
+   }
+  ],
+  "label": "Table: Vintage period start | Vintage period end | Estimated baseline emissions (tCO2e) | Estimated project emissions (tCO2e) | Estimated leakage emissions (tCO2e) | Total buffer pool allocation (tCO2e) | Estimated net reductions minus buffer pool allocation (tCO2e) | Estimated net removals minus buffer pool allocation (tCO2e) | Total estimated net reductions and removals minus buffer pool allocation (tCO2e)"
+ },
+ {
+  "id": "t76",
+  "sectionIndex": 91,
+  "kind": "list",
+  "fill": "ai",
+  "columns": [
+   {
+    "label": "Section number"
+   },
+   {
+    "label": "Information to be excluded"
+   },
+   {
+    "label": "Description and explanation",
+    "hint": "Describe what this information pertains to (e.g., trade secrets, internal policy decisions) and explain what it is about. Explain why it is being excluded and how it meets all criteria to be designated as commercially sensitive or program sensitive information."
+   }
+  ],
+  "label": "Table: Section number | Information to be excluded | Description and explanation"
+ },
+ {
+  "id": "t77.r0c1",
+  "sectionIndex": 93,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Data/parameter name",
+  "hint": "State the name of the data/parameter. Example: NCVFF,i"
+ },
+ {
+  "id": "t77.r1c1",
+  "sectionIndex": 93,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Data unit",
+  "hint": "State the unit of measure"
+ },
+ {
+  "id": "t77.r2c1",
+  "sectionIndex": 93,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Description",
+  "hint": "Briefly describe the data/parameter.Example: Net calorific value of fossil fuel i used in the baseline scenario"
+ },
+ {
+  "id": "t77.r3c1",
+  "sectionIndex": 93,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Equation number",
+  "hint": "State the number of the equation set out in Section 4 where this data/parameter is used.Example: Equation 1"
+ },
+ {
+  "id": "t77.r4c1",
+  "sectionIndex": 93,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Source of data",
+  "hint": "Include the source(s) of data."
+ },
+ {
+  "id": "t77.r5c1",
+  "sectionIndex": 93,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Value applied",
+  "hint": "State the value applied."
+ },
+ {
+  "id": "t77.r6c1",
+  "sectionIndex": 93,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Justification of value applied",
+  "hint": "Justify the value applied. If using values based on a data source, justify the choice of data source, providing references where relevant.If using values based on measurement: describe the measurement methods and procedures applied (e.g., what standards or protocols have been followed).describe the type of equipment used to monitor the data/parameter.state the responsible person/entity that undertook the measurement.state the date of the measurement.state the measurement results. describe the QA/QC procedures that were applied."
+ },
+ {
+  "id": "t77.r7c1",
+  "sectionIndex": 93,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Purpose of data",
+  "options": [
+   "Determination of baseline scenario (AFOLU projects only)",
+   "Calculation of baseline emissions",
+   "Calculation of project emissions",
+   "Calculation of leakage"
+  ]
+ },
+ {
+  "id": "t77.r8c1",
+  "sectionIndex": 93,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Comments",
+  "hint": "Provide any additional comments."
+ },
+ {
+  "id": "t78.r0c1",
+  "sectionIndex": 94,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Data/Parameter",
+  "hint": "State the data/parameter."
+ },
+ {
+  "id": "t78.r1c1",
+  "sectionIndex": 94,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Data unit",
+  "hint": "State the unit of measure."
+ },
+ {
+  "id": "t78.r2c1",
+  "sectionIndex": 94,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Description",
+  "hint": "Briefly describe the data/parameter."
+ },
+ {
+  "id": "t78.r3c1",
+  "sectionIndex": 94,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Equation number#",
+  "hint": "State the number of the equation set out in Section 4 where this data/parameter is usedExample: Equation 1"
+ },
+ {
+  "id": "t78.r4c1",
+  "sectionIndex": 94,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Source of data",
+  "hint": "Include the source(s) of data."
+ },
+ {
+  "id": "t78.r5c1",
+  "sectionIndex": 94,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Description of measurement methods and procedures to be applied",
+  "hint": "Specify the measurement methods and procedures, any standards or protocols to be followed, and the person/entity responsible for the measurement. Include any relevant information regarding the accuracy of the measurements (e.g., accuracy associated with meter equipment or laboratory tests)."
+ },
+ {
+  "id": "t78.r6c1",
+  "sectionIndex": 94,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Frequency of monitoring/recording",
+  "hint": "State measurement and recording frequency."
+ },
+ {
+  "id": "t78.r7c1",
+  "sectionIndex": 94,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Value applied",
+  "hint": "State an estimated value for the data/parameter."
+ },
+ {
+  "id": "t78.r8c1",
+  "sectionIndex": 94,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Monitoring equipment",
+  "hint": "Include equipment used to monitor the data/parameter including type, accuracy class, and serial number of equipment, as appropriate."
+ },
+ {
+  "id": "t78.r9c1",
+  "sectionIndex": 94,
+  "kind": "text",
+  "fill": "ai",
+  "label": "QA/QC procedures to be applied",
+  "hint": "Describe the QA/QC procedures to be applied, including calibration procedures where relevant."
+ },
+ {
+  "id": "t78.r10c1",
+  "sectionIndex": 94,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Purpose of data",
+  "options": [
+   "Calculation of baseline emissions",
+   "Calculation of project emissions",
+   "Calculation of leakage"
+  ]
+ },
+ {
+  "id": "t78.r11c1",
+  "sectionIndex": 94,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Calculation method",
+  "hint": "Where relevant, include the calculation method, including any equations, used to establish the data/parameter."
+ },
+ {
+  "id": "t78.r12c1",
+  "sectionIndex": 94,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Comments",
+  "hint": "Include any additional comments."
+ },
+ {
+  "id": "t79.r0c1",
+  "sectionIndex": 95,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Appendix type",
+  "hint": "State the type of information provided in this appendix (e.g., evidence, supporting information)."
+ },
+ {
+  "id": "t79.r1c1",
+  "sectionIndex": 95,
+  "kind": "text",
+  "fill": "ai",
+  "label": "Related section numbers",
+  "hint": "State the section numbers of this project description to which the information in this appendix relates."
+ }
+]

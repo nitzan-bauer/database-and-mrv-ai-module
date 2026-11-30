@@ -7,7 +7,6 @@ import {
   extractAnnexSection,
   REQUEST_TYPES,
   type CoverPageFacts,
-  type OrgProfileFacts,
 } from "./injectPddTemplate";
 import { getGhgReductionRows } from "./ghgReductionEstimates";
 
@@ -82,12 +81,13 @@ export async function buildProjectDraftDocx(ctx: ToolContext, projectId: string)
   const templateBuffer = readTemplateFileGuarded(template.source_path);
 
   const questionnaire = await listPddSectionStatus(query, projectId);
-  const sectionFills = new Map<number, { inputText: string | null; draftedText: string | null }>(
+  const sectionFills = new Map<number, { inputText: string | null; draftedText: string | null; approved: boolean }>(
     (questionnaire?.rows ?? []).map((r) => [
       r.sectionIndex,
       {
         inputText: r.status === "answered" ? r.inputText : null,
         draftedText: r.status === "drafted" ? r.draftedText : null,
+        approved: r.devApproved,
       },
     ]),
   );
@@ -105,27 +105,6 @@ export async function buildProjectDraftDocx(ctx: ToolContext, projectId: string)
   );
   if (!projects.length) throw new Error("no such project.");
   const project = projects[0];
-
-  const orgProfiles = await query<{
-    legal_name: string;
-    address: string;
-    contact_name: string;
-    contact_title: string;
-    contact_email: string;
-    contact_phone: string;
-  }>(
-    `SELECT legal_name, address, contact_name, contact_title, contact_email, contact_phone FROM mrv.org_profile LIMIT 1`,
-  );
-  const orgProfile: OrgProfileFacts | null = orgProfiles.length
-    ? {
-        legalName: orgProfiles[0].legal_name,
-        address: orgProfiles[0].address,
-        contactName: orgProfiles[0].contact_name,
-        contactTitle: orgProfiles[0].contact_title,
-        contactEmail: orgProfiles[0].contact_email,
-        contactPhone: orgProfiles[0].contact_phone,
-      }
-    : null;
 
   const logoBuffer = readTemplateFileGuarded(LOGO_SOURCE_PATH);
 
@@ -148,8 +127,8 @@ export async function buildProjectDraftDocx(ctx: ToolContext, projectId: string)
     ? await getGhgReductionRows(query, projectId, toUtcDateOnly(project.crediting_start), toUtcDateOnly(project.crediting_end))
     : null;
 
-  const { listStructuredFieldValues } = await import("./structuredFields");
-  const structuredValuesBySection = await listStructuredFieldValues(query, projectId);
+  const { loadPddForm } = await import("./formData");
+  const { values: formValues } = await loadPddForm(query, projectId);
 
   const annex = extractAnnexSection(drafted.data.content);
   const buffer = await buildPddDocxFromTemplate(
@@ -158,9 +137,8 @@ export async function buildProjectDraftDocx(ctx: ToolContext, projectId: string)
     annex.title,
     annex.body,
     coverPage,
-    orgProfile,
     ghgReductions,
-    structuredValuesBySection,
+    formValues,
   );
 
   const safeName = project.name.replace(/[^a-z0-9]+/gi, "-").replace(/^-+|-+$/g, "");

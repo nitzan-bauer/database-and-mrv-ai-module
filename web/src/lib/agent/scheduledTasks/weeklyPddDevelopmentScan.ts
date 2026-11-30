@@ -16,7 +16,8 @@ export const TASK_KEY = "rebeka_weekly_pdd_development_scan";
  * clears the comment, so one is never handled twice, and one this run
  * had no time for is still there for the next. Before that, the scan
  * redrafted the first few sections of the commented chapter, which
- * could miss the commented one altogether.
+ * could miss the commented one altogether. A note can be about a table or a checkbox, so those cells of the
+ * commented sections are filled again first (values a person saved stay).
  *
  * Second trigger (2026-11-02): reference material the agent has newly learned
  * (kind 'protocol', source 'reference_library' — the methodology's Corrections
@@ -38,6 +39,8 @@ const DEFAULT_MAX_SECTIONS = 3;
 // No new section is started after these, so the last one still ends inside the 240s scheduled-task limit.
 const COMMENT_BUDGET_MS = 120_000;
 const TOTAL_BUDGET_MS = 180_000;
+// The table filling's share of the comment budget; it comes first because drafting clears the note.
+const FORMS_BUDGET_MS = 40_000;
 export async function runWeeklyPddDevelopmentScan(ctx: ToolContext): Promise<ScheduledTaskOutcome> {
   const { query } = await import("../../db");
   const { listPddSectionStatus, chapterTitleForSectionIndex, computeSectionNumbers } = await import("../../pdd/sectionStatus");
@@ -105,13 +108,32 @@ export async function runWeeklyPddDevelopmentScan(ctx: ToolContext): Promise<Sch
     }
   };
 
+  async function fillTables(indices: number[]) {
+    const { fillPddForms } = await import("../../tools/fillPddForms");
+    const result = await fillPddForms(ctx, {
+      projectId: TARGET_PROJECT_ID,
+      onlySectionIndices: indices,
+      timeBudgetMs: FORMS_BUDGET_MS,
+    });
+    if (!result.ok) paragraphs.push(`Could not fill the tables: ${result.error}`);
+    else if (result.data.filled || result.data.errors.length) {
+      paragraphs.push(
+        `Table cells and checkboxes filled in these sections: ${result.data.filled}.` +
+          (result.data.errors.length ? ` Failed: ${result.data.errors.join("; ")}.` : ""),
+      );
+    }
+  }
+
   if (!commented.length) {
     paragraphs.push("Review comments: none waiting. This says nothing about whether the draft changed — see below.");
   } else {
     paragraphs.push(`${commented.length} section(s) with a comment waiting:`);
     for (const r of commented) paragraphs.push(`- ${label(r)}: ${r.reviewComment}`);
     const titles = [...new Set(commented.map((r) => chapterOf(r.sectionIndex)).filter((t): t is string => Boolean(t)))];
-    await draftSections(commented.map((r) => r.sectionIndex), titles, { timeBudgetMs: COMMENT_BUDGET_MS });
+    await fillTables([...commented, ...needsPerson].map((r) => r.sectionIndex));
+    await draftSections(commented.map((r) => r.sectionIndex), titles, {
+      timeBudgetMs: Math.max(0, COMMENT_BUDGET_MS - (Date.now() - startedAt)),
+    });
   }
 
   if (needsPerson.length) {

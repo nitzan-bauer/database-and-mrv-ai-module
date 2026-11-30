@@ -1,8 +1,10 @@
 import "server-only";
 import { readZip } from "../ingest/zip";
 import { createZip } from "../kml/zipWriter";
-import { SECTION_STRUCTURED_FIELDS, type StructuredFieldDef } from "./structuredFields";
-import { sectionHeadingTitle, setCheckboxById, TEMPLATE_CHECKBOXES } from "./templateXml";
+import { sectionHeadingTitle } from "./templateXml";
+import { applyForm } from "./formXml";
+import { stripLinesCoveredByTables } from "./formModel";
+import { FIELDS_BY_SECTION } from "./formData";
 
 /**
  * Fill in the REAL Verra template file — not a document rebuilt from
@@ -23,9 +25,9 @@ import { sectionHeadingTitle, setCheckboxById, TEMPLATE_CHECKBOXES } from "./tem
  * answer yet (confirmed live: dropping tables broke page layout and
  * made whole sections look corrupted — "the template must stay
  * identical to the original" is a hard requirement, not a preference).
- * Known facts get written directly into a table's own placeholder cells
- * (applyTableCellFixes, below) rather than only appended as prose after
- * it, matching how a real issued PDD looks.
+ * Every table cell and checkbox is then filled from the project's form
+ * values (formXml.ts), so the answers sit where a real issued PDD has
+ * them; a cell without a value is left empty.
  *
  * Paragraphs do not nest in a docx body (confirmed the same way
  * docx.ts's reader relies on it), so splitting document.xml on `<w:p`
@@ -50,6 +52,8 @@ interface SectionFill {
   inputText: string | null;
   /** Set only when status='drafted' — Rebeka's own text, not yet reviewed by a person. */
   draftedText?: string | null;
+  /** Approved text is locked: nothing is taken out of it. */
+  approved?: boolean;
 }
 
 export interface CoverPageFacts {
@@ -169,6 +173,17 @@ function paragraphsFor(text: string, italic: boolean): string {
 
 const NEEDS_MARKER_RE = /\[NEEDS:[^\]]*\]/g;
 
+/** Rebeka's earlier drafts wrote table content as "label: value" lines; once the table holds it, the line repeats it. */
+function withoutTableLines(
+  fill: SectionFill | undefined,
+  sectionIndex: number,
+  values: Record<string, string>,
+): SectionFill | undefined {
+  const fields = FIELDS_BY_SECTION[sectionIndex];
+  if (!fields || !fill?.draftedText || fill.approved) return fill;
+  return { ...fill, draftedText: stripLinesCoveredByTables(fill.draftedText, fields, values) };
+}
+
 /**
  * Pull every "[NEEDS: ...]" Rebeka's own drafting left inline (see
  * draftPddChapterContent.ts's system prompt) out of a piece of text —
@@ -210,97 +225,6 @@ function fillParagraphsXml(fill: SectionFill | undefined): string {
 }
 
 /**
- * Real values written straight into a kept table's own placeholder text
- * — "DD-MMM-YYYY" becomes the real date — instead of only ever appended
- * as separate prose after an unfilled table. Confirmed live as the second half of the same complaint: tables
- * no longer vanish, but were still showing Verra's own placeholders with
- * the real answer sitting oddly beside them. Scoped per sectionIndex and
- * applied with a plain, non-global .replace() (first match only) — each
- * of these placeholder strings appears exactly once in its own section's
- * table, but "DD-MMM-YYYY" alone appears throughout the whole template,
- * so an unscoped replace would corrupt unrelated sections' own dates.
- */
-function applyTableCellFixes(chunk: string, sectionIndex: number, coverPage: CoverPageFacts): string {
-  const escaped = escapeXml(coverPage.creditingStartDisplay);
-  const escapedEnd = escapeXml(coverPage.creditingEndDisplay);
-  switch (sectionIndex) {
-    case 13: // Project Start Date — real activity start, not the crediting period's own start
-      return chunk.replace(/DD-MMM-YYYY/, escapeXml(coverPage.projectStartDisplay));
-    case 14: // Initial Crediting Period Start Date
-      return chunk.replace(/DD-MMM-YYYY/, escaped);
-    case 15: // Project Crediting Period
-      return chunk.replace(/DD-MMM-YYYY/, escaped).replace(/DD-MMM-YYYY/, escapedEnd);
-    default:
-      return chunk;
-  }
-}
-
-/** Plain text of one `<w:tc>...</w:tc>` cell, tags stripped — used only to match a row's own label. */
-function cellPlainText(cellXml: string): string {
-  return cellXml.replace(/<[^>]+>/g, "").trim();
-}
-
-/** Keeps a cell's own <w:tcPr> (width, shading) but replaces all of its paragraph content with one new paragraph. */
-function replaceCellValue(cellXml: string, newText: string): string {
-  const tcPrMatch = cellXml.match(/^<w:tc>(<w:tcPr>[\s\S]*?<\/w:tcPr>)?/);
-  const tcPr = tcPrMatch?.[1] ?? "";
-  return `<w:tc>${tcPr}<w:p><w:r><w:t xml:space="preserve">${escapeXml(newText)}</w:t></w:r></w:p></w:tc>`;
-}
-
-/**
- * Fills a real 2-column Verra table (label cell, value cell — e.g. every
- * row of the Project Proponent / Other Entities tables) by matching each
- * row's OWN label text against a lookup. General on purpose, not
- * hardcoded to one section: any table of this label/value shape can use
- * it. A row whose label isn't in the lookup — a question this project
- * genuinely has no answer for yet — is left exactly as Verra wrote it,
- * not guessed at.
- */
-function fillTableRowsByLabel(tableXml: string, valuesByLabel: Record<string, string>): string {
-  const lookup = new Map(Object.entries(valuesByLabel).map(([k, v]) => [k.toLowerCase(), v]));
-  return tableXml.replace(/<w:tr[ >][\s\S]*?<\/w:tr>/g, (rowXml) => {
-    const cells = rowXml.match(/<w:tc[ >][\s\S]*?<\/w:tc>/g);
-    if (!cells || cells.length < 2) return rowXml;
-    const value = lookup.get(cellPlainText(cells[0]).toLowerCase());
-    if (value === undefined) return rowXml;
-    const lastCell = cells[cells.length - 1];
-    return rowXml.replace(lastCell, replaceCellValue(lastCell, value));
-  });
-}
-
-/** Finds the first `<w:tbl>` after a unique heading anchor and fills its rows by label. */
-function fillTableAfterAnchor(xml: string, anchor: string, valuesByLabel: Record<string, string>): string {
-  const anchorIdx = xml.indexOf(anchor);
-  if (anchorIdx === -1) return xml;
-  const tblStart = xml.indexOf("<w:tbl>", anchorIdx);
-  if (tblStart === -1) return xml;
-  const tblEnd = xml.indexOf("</w:tbl>", tblStart) + "</w:tbl>".length;
-  return xml.slice(0, tblStart) + fillTableRowsByLabel(xml.slice(tblStart, tblEnd), valuesByLabel) + xml.slice(tblEnd);
-}
-
-/**
- * Some cells' guidance text is fragmented across many separate <w:r><w:t>
- * runs (spell-check/revision-tracking artifacts in the real template —
- * confirmed live: "Method applied"'s value cell splits "State which
- * additionality method(s)..." into 11 separate runs), so a plain text
- * pattern can never match it and per-chunk replacement can't safely
- * rewrite it either (the runs and the chunk boundary don't line up).
- * This runs once on the fully assembled document instead, anchored on
- * the unique structural XML immediately before and after the run mess
- * — an exact byte sequence real elsewhere in the template only once —
- * so it can drop everything between them and splice in one clean run
- * without needing to parse the runs it's replacing at all.
- */
-export interface OrgProfileFacts {
-  legalName: string;
-  address: string;
-  contactName: string;
-  contactTitle: string;
-  contactEmail: string;
-  contactPhone: string;
-}
-
-/**
  * Word's spell-check/revision-tracking splits real heading text across
  * many separate <w:r><w:t> runs mid-word — confirmed live: "Capacity
  * Limit Eligibility" lands as five runs, "Capacity " + "L" + "imit " +
@@ -317,95 +241,6 @@ function looseTextIndex(xml: string, text: string): number {
   return m ? (m.index ?? -1) : -1;
 }
 
-/**
- * Flips the SECOND of the first two Yes/No checkboxes found after a
- * unique heading anchor — no stop phrase, because there isn't a safe one:
- * "If answering yes/no..." is boilerplate Verra reuses after several
- * different checkbox groups in this same template, so bounding the
- * search on it silently swept in unrelated later checkboxes and made
- * the "exactly two" guard refuse to touch anything. The real structural
- * fact that makes this safe without a stop phrase: this heading's own
- * gate question is always the first checkbox pair encountered right
- * after it, by construction of the template, so "first two" already
- * identifies it precisely.
- */
-function flipSecondCheckboxAfterAnchor(xml: string, anchorText: string, checkedGlyph = "☒"): string {
-  const anchorIdx = looseTextIndex(xml, anchorText);
-  if (anchorIdx === -1) return xml;
-  const sdtRe = /<w:sdt>(?:(?!<\/w:sdt>)[\s\S])*?<w:t>☐<\/w:t>(?:(?!<\/w:sdt>)[\s\S])*?<\/w:sdt>/g;
-  sdtRe.lastIndex = anchorIdx;
-  const first = sdtRe.exec(xml);
-  if (!first) return xml;
-  const second = sdtRe.exec(xml);
-  if (!second) return xml;
-  const flipped = second[0].replace("☐", checkedGlyph);
-  return xml.slice(0, second.index) + flipped + xml.slice(second.index + second[0].length);
-}
-
-/**
- * Finds the `<w:tbl>` immediately preceding a given checkbox's `<w:id>`
- * — used instead of fillTableAfterAnchor's own text-anchor search
- * because this section's own heading and lead-in prose are run-
- * fragmented throughout (Word's spell-check artifacts) and a plain
- * `indexOf` on either never matches. The checkbox id is never
- * fragmented (it's an attribute, not run text), and by the template's
- * own construction the section's table always sits directly before its
- * first checkbox pair — real, confirmed against the actual template
- * XML, not assumed.
- */
-function fillTableBeforeCheckboxId(xml: string, checkboxId: string, valuesByLabel: Record<string, string>): string {
-  const idIdx = xml.indexOf(`<w:id w:val="${checkboxId}"`);
-  if (idIdx === -1) return xml;
-  const tblEnd = xml.lastIndexOf("</w:tbl>", idIdx);
-  if (tblEnd === -1) return xml;
-  const tblEndIdx = tblEnd + "</w:tbl>".length;
-  const tblStart = xml.lastIndexOf("<w:tbl>", tblEnd);
-  if (tblStart === -1) return xml;
-  return xml.slice(0, tblStart) + fillTableRowsByLabel(xml.slice(tblStart, tblEndIdx), valuesByLabel) + xml.slice(tblEndIdx);
-}
-
-/**
- * Applies one section's saved structured-field values (0082, Nitzan's
- * own request: a real table + checkboxes need real per-field values, not
- * one prose blob) into the real template — date fields into their own
- * table row (via the same fillTableRowsByLabel every other 2-column
- * table on this document already uses), Yes/No fields by flipping the
- * exact checkbox the person selected and explicitly leaving its sibling
- * unchecked. A field with no saved value yet is left exactly as Verra
- * wrote it (DD-MMM-YYYY placeholder, both boxes unchecked) — never
- * guessed.
- */
-function applyStructuredFieldsForSection(
-  xml: string,
-  sectionIndex: number,
-  values: Record<string, string | null> | undefined,
-  fieldDefs: StructuredFieldDef[],
-): string {
-  if (!fieldDefs.length) return xml;
-  let out = xml;
-
-  const dateLabels: Record<string, string> = {};
-  for (const f of fieldDefs) {
-    if (f.type === "date_text" && f.tableRowLabel && values?.[f.key]) {
-      dateLabels[f.tableRowLabel] = values[f.key]!;
-    }
-  }
-  const firstYesNo = fieldDefs.find((f) => f.type === "yes_no" && f.checkboxIds);
-  if (Object.keys(dateLabels).length && firstYesNo?.checkboxIds) {
-    out = fillTableBeforeCheckboxId(out, firstYesNo.checkboxIds.yes, dateLabels);
-  }
-
-  for (const f of fieldDefs) {
-    if (f.type !== "yes_no" || !f.checkboxIds) continue;
-    const answer = values?.[f.key];
-    if (answer !== "yes" && answer !== "no") continue; // unanswered — leave both boxes unchecked
-    out = setCheckboxById(out, f.checkboxIds.yes, answer === "yes");
-    out = setCheckboxById(out, f.checkboxIds.no, answer === "no");
-  }
-
-  return out;
-}
-
 export interface GhgReductionRow {
   startDisplay: string;
   endDisplay: string;
@@ -419,7 +254,8 @@ function formatTco2e(n: number): string {
 }
 
 const GHG_COLUMN_WIDTHS = [1527, 1527, 1528, 1530, 1530, 1530, 1530, 1533];
-const GHG_PENDING = "[NEEDS: VM0042 model run]";
+// Not modelled yet: the cell stays empty, and PDD Development says why.
+const GHG_PENDING = "";
 
 function ghgCell(text: string, widthDxa: number): string {
   return `<w:tc><w:tcPr><w:tcW w:w="${widthDxa}" w:type="dxa" /></w:tcPr><w:p><w:r><w:t xml:space="preserve">${escapeXml(text)}</w:t></w:r></w:p></w:tc>`;
@@ -438,7 +274,7 @@ function ghgRowXml(cells: string[]): string {
  * replaces them rather than stretching them.
  *
  * Baseline/project/leakage/net-reduction/net-removal columns are left as
- * an explicit [NEEDS: ...] marker, per Nitzan's own instruction: this
+ * empty, per Nitzan's own instruction: this
  * project has exactly one real number per year so far — the founder's
  * own draft total — not a modeled breakdown, and inventing a breakdown
  * just to make a row look "complete" is exactly the fabrication this
@@ -473,8 +309,9 @@ function fillGhgReductionsTable(xml: string, anchorText: string, rows: GhgReduct
       ]),
     )
     .join("");
-  const totalRow = ghgRowXml(["Total", "", "", "", "", "", "", formatTco2e(grandTotal)]);
-  const newTbl = tblOpenTag + headerRow + dataRows + totalRow + "</w:tbl>";
+  const totalRow = ghgRowXml(["Total", "", "", "", "", "", "", rows.length ? formatTco2e(grandTotal) : ""]);
+  // With no estimates one blank row stays, so the example figures never reach the document.
+  const newTbl = tblOpenTag + headerRow + (dataRows || ghgRowXml(Array(8).fill(""))) + totalRow + "</w:tbl>";
 
   return xml.slice(0, tblStart) + newTbl + xml.slice(tblEnd);
 }
@@ -489,103 +326,17 @@ function insertParagraphAfterTable(xml: string, anchorText: string, paragraphTex
   return xml.slice(0, tblEnd) + runsForLine(paragraphText, true) + xml.slice(tblEnd);
 }
 
-/**
- * Runs once on the fully assembled document. Several kinds of fix live
- * here because all of them need the WHOLE document string, not one
- * chunk: the Additionality "Method applied" cell (its run-fragmented
- * guidance text can't be matched any other way — see below), the Project
- * Proponent / Other Entities tables (their real <w:tbl> spans multiple
- * chunks, opening on the heading chunk and closing several chunks
- * later, so a single chunk never holds the whole table to parse rows
- * from), and the two Eligibility checkbox fixes below (each needs to see
- * past its own chunk boundary to find its stop anchor). The front matter
- * carrying the TOC's own mentions of these headings is already gone by
- * this point (replaced by the cover page), so each heading text is
- * unique here even though it appears twice in the original template.
- */
-function applyStructuralCellFixes(
-  xml: string,
-  orgProfile: OrgProfileFacts | null,
-  ghgReductions: GhgReductionRow[] | null,
-  structuredValuesBySection: Record<number, Record<string, string | null>> = {},
-): string {
-  let out = xml.replace(
-    /(Method applied<\/w:t><\/w:r><\/w:p><\/w:tc><w:tc>(?:(?!<\/w:tc>)[\s\S])*?<\/w:pPr>)[\s\S]*?(<\/w:p><\/w:tc><\/w:tr><\/w:tbl>)/,
-    (_m, before, after) =>
-      `${before}<w:r><w:t xml:space="preserve">Project method (VM0042 v2.2 §7): regulatory surplus, barrier analysis (VT0008 Step 2), and common-practice assessment (VT0008)</w:t></w:r>${after}`,
-  );
-
-  if (orgProfile) {
-    out = fillTableAfterAnchor(out, ">Project Proponent<", {
-      "Organization name": orgProfile.legalName,
-      "Contact person": orgProfile.contactName,
-      Title: orgProfile.contactTitle,
-      Address: orgProfile.address,
-      Telephone: orgProfile.contactPhone,
-      Email: orgProfile.contactEmail,
-    });
-  }
-  // No other entities exist for this project (Nitzan's own default,
-  // recorded in the questionnaire) — the table stays, its rows just say
-  // so plainly rather than being left with Verra's blank prompts.
-  out = fillTableAfterAnchor(out, ">Other Entities Involved in the Project<", {
-    "Organization name": "N/A — no entities other than the Project Proponent",
-    "Role in the project": "N/A",
-    "Contact person": "N/A",
-    Title: "N/A",
-    Address: "N/A",
-    Telephone: "N/A",
-    Email: "N/A",
-  });
-
-  // VM0042 (Improved Agricultural Land Management) and VT0008 carry no
-  // capacity-limit provision — that concept applies to methodologies
-  // like grid-connected energy ones, not AFOLU. Verra's own instruction
-  // for this gate question is explicit: "If answering no, delete the
-  // rest of this section" — the five dependent sub-questions this build
-  // deliberately leaves untouched rather than deleting, since deleting
-  // paragraphs and their tables is exactly the risky move that caused
-  // the earlier structural-corruption incident this file's tables policy
-  // exists to prevent.
-  out = flipSecondCheckboxAfterAnchor(out, "Capacity Limit Eligibility");
-
-  // §1.9: an ALM project's 20-year renewable crediting period.
-  out = setCheckboxById(out, TEMPLATE_CHECKBOXES.creditingTwentyYears, true);
-  out = setCheckboxById(out, TEMPLATE_CHECKBOXES.creditingFiveYears, false);
-  // §1.10: ticked from the estimates themselves; with no estimates both boxes stay empty.
-  if (ghgReductions?.length) {
-    const large = ghgReductions.some((r) => r.totalTco2e > 300_000);
-    out = setCheckboxById(out, TEMPLATE_CHECKBOXES.scaleProject, !large);
-    out = setCheckboxById(out, TEMPLATE_CHECKBOXES.scaleLargeProject, large);
-  }
-
-  // Eligibility of Projects Registered with Other GHG Programs (section
-  // 7, 0082): its own checkbox paragraphs already survive via
-  // forceKeepCheckboxParagraph above — this fills in whatever real
-  // table-cell dates and Yes/No answers have actually been saved
-  // (mrv.pdd_section_structured_fields), by section_index, so more
-  // sections adopt this the moment they get their own structuredFields.ts entry.
-  for (const [sectionIndexStr, fieldDefs] of Object.entries(SECTION_STRUCTURED_FIELDS)) {
-    out = applyStructuredFieldsForSection(
-      out,
-      Number(sectionIndexStr),
-      structuredValuesBySection[Number(sectionIndexStr)],
-      fieldDefs,
-    );
-  }
-
-  if (ghgReductions && ghgReductions.length) {
-    const anchor = "Summary of Estimated Reductions and Removals";
-    out = fillGhgReductionsTable(out, anchor, ghgReductions);
-    const extrapolatedCount = ghgReductions.filter((r) => r.extrapolated).length;
-    const givenCount = ghgReductions.length - extrapolatedCount;
-    const note = extrapolatedCount
-      ? `Note: the first ${givenCount} vintage years above (through ${ghgReductions[givenCount - 1]?.endDisplay}) are the Project Proponent's own draft estimates. The remaining ${extrapolatedCount} years continue at the last given rate (${formatTco2e(ghgReductions.find((r) => r.extrapolated)?.totalTco2e ?? 0)} tCO2e/yr) as a placeholder pending a VM0042 model run. Baseline, project, leakage, and net reduction/removal breakdowns are not yet separately estimated. All figures here are preliminary and will be superseded once GHG modelling is complete.`
-      : `Note: these are the Project Proponent's own draft estimates. Baseline, project, leakage, and net reduction/removal breakdowns are not yet separately estimated. All figures here are preliminary and will be superseded once GHG modelling is complete.`;
-    out = insertParagraphAfterTable(out, anchor, note);
-  }
-
-  return out;
+/** The GHG estimates table and the note under it — built from the estimates, not from the form. */
+function applyGhgTable(xml: string, ghgReductions: GhgReductionRow[] | null): string {
+  const anchor = "Summary of Estimated Reductions and Removals";
+  const out = fillGhgReductionsTable(xml, anchor, ghgReductions ?? []);
+  if (!ghgReductions?.length) return out;
+  const extrapolatedCount = ghgReductions.filter((r) => r.extrapolated).length;
+  const givenCount = ghgReductions.length - extrapolatedCount;
+  const note = extrapolatedCount
+    ? `Note: the first ${givenCount} vintage years above (through ${ghgReductions[givenCount - 1]?.endDisplay}) are the Project Proponent's own draft estimates. The remaining ${extrapolatedCount} years continue at the last given rate (${formatTco2e(ghgReductions.find((r) => r.extrapolated)?.totalTco2e ?? 0)} tCO2e/yr) as a placeholder pending a VM0042 model run. Baseline, project, leakage, and net reduction/removal breakdowns are not yet separately estimated. All figures here are preliminary and will be superseded once GHG modelling is complete.`
+    : `Note: these are the Project Proponent's own draft estimates. Baseline, project, leakage, and net reduction/removal breakdowns are not yet separately estimated. All figures here are preliminary and will be superseded once GHG modelling is complete.`;
+  return insertParagraphAfterTable(out, anchor, note);
 }
 
 /**
@@ -679,14 +430,15 @@ export async function buildPddDocxFromTemplate(
   annexTitle: string,
   annexBodyText: string,
   coverPage: CoverPageFacts,
-  orgProfile: OrgProfileFacts | null = null,
   ghgReductions: GhgReductionRow[] | null = null,
-  structuredValuesBySection: Record<number, Record<string, string | null>> = {},
+  formValues: Record<string, string> = {},
 ): Promise<Buffer> {
   const entries = readZip(templateBuffer);
   const docEntry = entries.find((e) => e.name === "word/document.xml");
   if (!docEntry) throw new Error("buildPddDocxFromTemplate: word/document.xml not found in the template.");
-  const xml = docEntry.data.toString("utf8");
+  // Tables and checkboxes are filled on the untouched template, where their positions are known.
+  const values = Object.fromEntries(Object.entries(formValues).map(([id, v]) => [id, stripNeedsMarkers(v)]));
+  const xml = applyForm(docEntry.data.toString("utf8"), values);
 
   const relsEntry = entries.find((e) => e.name === "word/_rels/document.xml.rels");
   if (!relsEntry) throw new Error("buildPddDocxFromTemplate: word/_rels/document.xml.rels not found in the template.");
@@ -826,7 +578,7 @@ export async function buildPddDocxFromTemplate(
       flushPending();
       if (sectionHeadingTitle(chunk) !== null) {
         sectionIndex++;
-        pendingInject = fillParagraphsXml(sectionFills.get(sectionIndex));
+        pendingInject = fillParagraphsXml(withoutTableLines(sectionFills.get(sectionIndex), sectionIndex, values));
       }
     }
 
@@ -841,17 +593,13 @@ export async function buildPddDocxFromTemplate(
       // A heading is kept verbatim; a guidance chunk (level === null) is
       // dropped unless it carries a section break or sits inside a table
       // that must stay whole — its replacement is whatever flushPending()
-      // emits next. A table chunk also gets its known placeholder cells
-      // replaced with real values before being kept.
-      const fixedHead = carriesTable ? applyTableCellFixes(chunk.slice(0, cut), sectionIndex, coverPage) : chunk.slice(0, cut);
-      if (level !== null || carriesSectionBreak || carriesTable || carriesCheckbox) out.push(fixedHead);
+      // emits next.
+      if (level !== null || carriesSectionBreak || carriesTable || carriesCheckbox) out.push(chunk.slice(0, cut));
       flushPending();
       const annexHeading = `<w:p><w:pPr><w:pStyle w:val="Heading1" /></w:pPr><w:r><w:t>${escapeXml(annexTitle)}</w:t></w:r></w:p>`;
       out.push(annexHeading, paragraphsFor(annexBodyText, false));
       out.push(chunk.slice(cut));
-    } else if (carriesTable) {
-      out.push(applyTableCellFixes(chunk, sectionIndex, coverPage));
-    } else if (level !== null || carriesSectionBreak || carriesCheckbox) {
+    } else if (level !== null || carriesSectionBreak || carriesTable || carriesCheckbox) {
       out.push(chunk);
     }
     // else: a guidance/table chunk belonging to the current section —
@@ -859,12 +607,7 @@ export async function buildPddDocxFromTemplate(
     // and lands when the next heading triggers flushPending().
   }
 
-  const newDocXml = applyStructuralCellFixes(
-    stripOrphanedBookmarks(out.join("")),
-    orgProfile,
-    ghgReductions,
-    structuredValuesBySection,
-  );
+  const newDocXml = applyGhgTable(stripOrphanedBookmarks(out.join("")), ghgReductions);
   const newRelsXml = relsXml.replace(
     "</Relationships>",
     `<Relationship Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/carbonature-logo.png" Id="${logoRelId}" /></Relationships>`,

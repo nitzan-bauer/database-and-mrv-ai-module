@@ -16,15 +16,20 @@ export interface PddGeneratorPipelineResult {
   ranAt: string | null;
   /** Draft phase: sections drafted by this call, and how many still wait. */
   drafted: number;
+  /** Draft phase: sections still waiting. Forms phase: groups of table fields still waiting. */
   remaining: number;
+  /** Forms phase: table cells and checkboxes filled by this call, and the groups it got through. */
+  filled: number;
+  groupsDone: number;
 }
 
 /**
  * A run is minutes long and a serverless function is not (the agent page allows 60s), so the page runs it
- * in phases: research once, draft repeatedly until nothing remains, publish once. Omitting the phase runs
- * everything in one go, for callers with no time limit (the agent's own tool).
+ * in phases: research once, then the tables and checkboxes and then the prose, each repeatedly until nothing
+ * remains, publish once. Omitting the phase runs everything in one go, for callers with no time limit (the
+ * agent's own tool).
  */
-export type PddGeneratorPhase = "research" | "draft" | "publish";
+export type PddGeneratorPhase = "research" | "forms" | "draft" | "publish";
 
 // No new section is started after this, leaving room for the slowest section inside the 60s limit.
 const DRAFT_BATCH_BUDGET_MS = 15_000;
@@ -81,7 +86,10 @@ export async function runPddGeneratorPipeline(
   let pddDocUrl: string | null = null;
   let drafted = 0;
   let remaining = 0;
-  const partial = () => ok({ projectId: input.projectId, steps, pddDocUrl, emailedTo: null, ranAt: null, drafted, remaining });
+  let filled = 0;
+  let groupsDone = 0;
+  const partial = () =>
+    ok({ projectId: input.projectId, steps, pddDocUrl, emailedTo: null, ranAt: null, drafted, remaining, filled, groupsDone });
 
   if (runs("research")) {
   // 0. Rebeka fills in the constants — Project Proponent, Prepared-by,
@@ -144,6 +152,32 @@ export async function runPddGeneratorPipeline(
 
   }
   if (input.phase === "research") return partial();
+
+  // Tables and checkboxes first: drafting reads them (so the prose doesn't repeat them), and drafting clears
+  // the founder's note, which the table filler needs to see.
+  if (runs("forms")) {
+    try {
+      const { fillPddForms } = await import("./fillPddForms");
+      const r = await fillPddForms(ctx, {
+        projectId: input.projectId,
+        timeBudgetMs: input.phase ? DRAFT_BATCH_BUDGET_MS : undefined,
+      });
+      if (r.ok) {
+        filled = r.data.filled;
+        groupsDone = r.data.groupsDone;
+        remaining = r.data.remaining;
+      }
+      const errors = r.ok ? r.data.errors : [r.error];
+      steps.push({
+        step: "fill_pdd_tables",
+        ok: errors.length === 0,
+        detail: errors.length ? `${filled} cells filled, ${errors.length} failed: ${errors[0]}` : `${filled} cells filled`,
+      });
+    } catch (e) {
+      steps.push({ step: "fill_pdd_tables", ok: false, detail: e instanceof Error ? e.message : String(e) });
+    }
+  }
+  if (input.phase === "forms") return partial();
 
   // 4. Rebeka actually writes the PDD — draft every chapter that still has
   // pending/undrafted sections. Nothing upstream of this step makes that
@@ -290,5 +324,15 @@ export async function runPddGeneratorPipeline(
     emailedTo,
   });
 
-  return ok({ projectId: input.projectId, steps, pddDocUrl, emailedTo, ranAt: stamped[0].ran_at, drafted, remaining });
+  return ok({
+    projectId: input.projectId,
+    steps,
+    pddDocUrl,
+    emailedTo,
+    ranAt: stamped[0].ran_at,
+    drafted,
+    remaining,
+    filled,
+    groupsDone,
+  });
 }

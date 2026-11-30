@@ -1386,7 +1386,7 @@ export const TOOL_REGISTRY: Record<string, RegisteredTool> = {
       name: "run_pdd_generator_pipeline",
       description:
         "PDD GENERATOR: gated on the SEED questionnaire being fully answered. Runs precedent research " +
-        "(local + live Verra registry), drafts every chapter, syncs the live PDD Google Doc, exports it as " +
+        "(local + live Verra registry), fills the tables and checkboxes, drafts every chapter, syncs the live PDD Google Doc, exports it as " +
         "PDF, emails it (defaults to nitzan@carbonature.io) and records the run in Rebeka's memory. The " +
         "questionnaire stays editable; a re-run redrafts what is older than the latest answer. A fixed sequence — not an autonomous loop.",
       inputSchema: {

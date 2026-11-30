@@ -43,11 +43,10 @@ export async function updatePddSectionStatus(
     /** PDD Development interface (0067): approve this section's drafted answer. Omit to leave unchanged. */
     devApproved?: boolean;
     /**
-     * 0082 — one named table-cell/checkbox value for a section that has a
-     * structured-field config (src/lib/pdd/structuredFields.ts), e.g.
-     * {fieldKey: "initial_crediting_start", fieldValue: "15-Mar-2025"}.
-     * Independent of status/inputText — a structured section's "answer"
-     * is these named fields, not a prose blob.
+     * One table cell or checkbox of this section (a field id from
+     * src/lib/pdd/formFields.generated.json), e.g. {fieldKey: "t14.r0c1",
+     * fieldValue: "15-Mar-2025"}. Saving it leaves the section's text,
+     * approval and note as they are.
      */
     structuredField?: { fieldKey: string; fieldValue: string | null };
   },
@@ -105,6 +104,12 @@ export async function updatePddSectionStatus(
   }
   const { query } = await import("../db");
 
+  if (input.structuredField) {
+    const { FIELDS_BY_SECTION } = await import("../pdd/formData");
+    const known = FIELDS_BY_SECTION[input.sectionIndex]?.some((f) => f.id === input.structuredField!.fieldKey);
+    if (!known) return fail("updatePddSectionStatus: this section has no such table field.");
+  }
+
   if (input.missingInputsAnswer !== undefined) {
     sets.push(`input_text = $${++i}`);
     values.push(input.missingInputsAnswer.trim() || null);
@@ -159,8 +164,12 @@ export async function updatePddSectionStatus(
     }
   }
 
-  sets.push(`updated_by = $${++i}`);
-  values.push(ctx.actor);
+  // A table cell is stored on its own row: touching the section too would date its text as newer than it is.
+  const sectionChanged = sets.length > 0;
+  if (sectionChanged) {
+    sets.push(`updated_by = $${++i}`);
+    values.push(ctx.actor);
+  }
 
   const rows = await query<{
     status_id: string;
@@ -170,10 +179,14 @@ export async function updatePddSectionStatus(
     section_title: string;
     drafted_text: string | null;
   }>(
-    `UPDATE mrv.pdd_section_status
-        SET ${sets.join(", ")}
-      WHERE project_id = $1 AND template_id = $2 AND section_index = $3
-      RETURNING status_id, status, review_comment, dev_approved, section_title, drafted_text`,
+    sectionChanged
+      ? `UPDATE mrv.pdd_section_status
+            SET ${sets.join(", ")}
+          WHERE project_id = $1 AND template_id = $2 AND section_index = $3
+          RETURNING status_id, status, review_comment, dev_approved, section_title, drafted_text`
+      : `SELECT status_id, status, review_comment, dev_approved, section_title, drafted_text
+           FROM mrv.pdd_section_status
+          WHERE project_id = $1 AND template_id = $2 AND section_index = $3`,
     [input.projectId, input.templateId, input.sectionIndex, ...values],
   );
   if (!rows.length) return fail("updatePddSectionStatus: no such section — it may need seeding first (open the questionnaire page once).");
