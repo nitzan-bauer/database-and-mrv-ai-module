@@ -1,6 +1,6 @@
 import "server-only";
 import { audit, checkPolicy, fail, ok, requireDbMode, type ToolContext, type ToolResult } from "./context";
-import { commentAfterApprovalChange } from "../pdd/draftPlan";
+import { afterMissingInputsAnswer, commentAfterApprovalChange } from "../pdd/draftPlan";
 
 export interface UpdatedPddSectionStatus {
   statusId: string;
@@ -32,6 +32,12 @@ export async function updatePddSectionStatus(
     sectionIndex: number;
     status?: "pending" | "answered" | "skipped";
     inputText?: string;
+    /**
+     * PDD Development's "answers to the missing inputs" box. Saved as input_text without changing status, so
+     * Rebeka's draft stays the section and she works the answer into it — unlike status 'answered', where
+     * input_text IS the section.
+     */
+    missingInputsAnswer?: string;
     /** PDD Development interface (0067): Nitzan's comments/tasks to Rebeka on the drafted answer. Omit to leave unchanged. */
     reviewComment?: string;
     /** PDD Development interface (0067): approve this section's drafted answer. Omit to leave unchanged. */
@@ -62,8 +68,12 @@ export async function updatePddSectionStatus(
   if (input.status !== undefined && !["pending", "answered", "skipped"].includes(input.status)) {
     return fail("updatePddSectionStatus: status must be pending, answered, or skipped.");
   }
+  if (input.missingInputsAnswer !== undefined && input.status !== undefined) {
+    return fail("updatePddSectionStatus: pass either status/inputText or missingInputsAnswer, not both.");
+  }
   if (
     input.status === undefined &&
+    input.missingInputsAnswer === undefined &&
     input.reviewComment === undefined &&
     input.devApproved === undefined &&
     input.structuredField === undefined
@@ -94,6 +104,39 @@ export async function updatePddSectionStatus(
     values.push(input.devApproved);
   }
   const { query } = await import("../db");
+
+  if (input.missingInputsAnswer !== undefined) {
+    sets.push(`input_text = $${++i}`);
+    values.push(input.missingInputsAnswer.trim() || null);
+    const previous = await query<{
+      status: "pending" | "answered" | "skipped" | "drafted";
+      review_comment: string | null;
+      guidance: string | null;
+    }>(
+      `SELECT s.status, s.review_comment, t.structure -> s.section_index ->> 'body' AS guidance
+         FROM mrv.pdd_section_status s JOIN mrv.pdd_templates t USING (template_id)
+        WHERE s.project_id = $1 AND s.template_id = $2 AND s.section_index = $3`,
+      [input.projectId, input.templateId, input.sectionIndex],
+    );
+    const change = previous.length
+      ? afterMissingInputsAnswer(
+          {
+            status: previous[0].status,
+            reviewComment: previous[0].review_comment,
+            hasGuidance: Boolean(previous[0].guidance?.trim()),
+          },
+          input.missingInputsAnswer,
+        )
+      : {};
+    if (change.status) {
+      sets.push(`status = $${++i}`);
+      values.push(change.status);
+    }
+    if (change.reviewComment !== undefined && input.reviewComment === undefined) {
+      sets.push(`review_comment = $${++i}`);
+      values.push(change.reviewComment);
+    }
+  }
 
   // Withdrawing an approval must get the section redrafted on the next run (see commentAfterApprovalChange).
   // Skipped when this call carries its own comment. input.reviewComment stays untouched, so the note is

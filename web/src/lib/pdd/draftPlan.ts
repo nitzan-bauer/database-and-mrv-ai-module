@@ -31,6 +31,41 @@ export function commentAfterApprovalChange(
   return undefined;
 }
 
+/** Left on a section when the founder answers a missing input, so the next run works the answer into the draft. */
+export const INTEGRATE_ANSWERS_NOTE =
+  "Work the founder's answers to the missing inputs into this section, replacing the matching [NEEDS: ...] markers.";
+
+/**
+ * What saving a section's missing-inputs box changes besides input_text.
+ *
+ * Where Rebeka can draft the section, her text stays the section and a note asks her to work the answer in.
+ * A section the template gives no guidance for is never drafted, so there the answer is the section's text
+ * (status 'answered') — otherwise it would never reach the document. A section already stored as the
+ * founder's own text, or skipped, keeps its state.
+ */
+export function afterMissingInputsAnswer(
+  previous: { status: DraftPlanRow["status"]; reviewComment: string | null; hasGuidance: boolean },
+  answer: string,
+): { status?: "answered"; reviewComment?: string | null } {
+  if (previous.status === "answered" || previous.status === "skipped") return {};
+  if (!previous.hasGuidance) return answer.trim() ? { status: "answered" } : {};
+  const comment = previous.reviewComment?.trim() ?? "";
+  if (answer.trim()) return comment ? {} : { reviewComment: INTEGRATE_ANSWERS_NOTE };
+  return comment === INTEGRATE_ANSWERS_NOTE ? { reviewComment: null } : {};
+}
+
+/** What a redraft starts from: the previous draft, plus whatever the founder wrote for this section. */
+export function formatDraftBasis(inputText: string | null, draftedText: string | null): string {
+  const draft = draftedText?.trim();
+  const input = inputText?.trim();
+  return (
+    (draft ? `\n\nPrevious draft of this section (keep what is still correct, revise the rest):\n${draft}` : "") +
+    (input
+      ? `\n\nFrom the founder for this section (direction and answers to what was missing; raw, not final wording — work these facts into proper prose):\n${input}`
+      : "")
+  );
+}
+
 /**
  * Does this section need (re)drafting?
  *
@@ -48,6 +83,19 @@ export function needsDraft(row: DraftPlanRow, hasGuidance: boolean, freshSince?:
     if (freshSince && new Date(row.updatedAt).getTime() > freshSince.getTime()) return false;
   }
   return true;
+}
+
+/**
+ * What the weekly PDD Development scan does with notes left on sections: redraft exactly the sections
+ * carrying one, and report those Rebeka never drafts. A redraft clears the note, so age doesn't matter —
+ * a note still there has not been handled yet.
+ */
+export function planCommentRedraft<T extends DraftPlanRow & { guidance: string | null }>(
+  rows: T[],
+): { redraft: T[]; needsPerson: T[] } {
+  const noted = rows.filter((r) => r.reviewComment?.trim());
+  const draftable = (r: T) => needsDraft(r, Boolean(r.guidance?.trim()));
+  return { redraft: noted.filter(draftable), needsPerson: noted.filter((r) => !draftable(r)) };
 }
 
 export function formatSeedAnswersBlock(rows: Array<{ label: string; answerText: string | null; status: string }>): string {

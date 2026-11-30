@@ -11,6 +11,7 @@ type UpdateAction = (input: {
   sectionIndex: number;
   status?: "pending" | "answered" | "skipped";
   inputText?: string;
+  missingInputsAnswer?: string;
   reviewComment?: string;
   devApproved?: boolean;
   structuredField?: { fieldKey: string; fieldValue: string | null };
@@ -94,8 +95,9 @@ export function DevelopmentSectionCard({
 
   function saveInputText() {
     start(async () => {
-      await action({ projectId, templateId, sectionIndex, status: "answered", inputText });
+      const res = await action({ projectId, templateId, sectionIndex, missingInputsAnswer: inputText });
       setSavedInput(true);
+      if (res.ok && savedComment) setReviewComment(res.data.reviewComment ?? "");
     });
   }
   function saveReviewComment() {

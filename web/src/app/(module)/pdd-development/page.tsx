@@ -16,6 +16,7 @@ async function updateSectionAction(input: {
   sectionIndex: number;
   status?: "pending" | "answered" | "skipped";
   inputText?: string;
+  missingInputsAnswer?: string;
   reviewComment?: string;
   devApproved?: boolean;
   structuredField?: { fieldKey: string; fieldValue: string | null };

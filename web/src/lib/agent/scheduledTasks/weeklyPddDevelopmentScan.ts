@@ -2,6 +2,7 @@ import "server-only";
 import type { ToolContext } from "../../tools/context";
 import type { ScheduledTaskOutcome } from "../scheduledTaskRegistry";
 import { TARGET_PROJECT_ID } from "./constants";
+import { planCommentRedraft } from "../../pdd/draftPlan";
 
 export const TASK_KEY = "rebeka_weekly_pdd_development_scan";
 
@@ -10,10 +11,12 @@ export const TASK_KEY = "rebeka_weekly_pdd_development_scan";
  * scan the PDD Development interface for updates/comments and update the
  * PDD accordingly. "Comments" here is real, already-built structure —
  * mrv.pdd_section_status.review_comment (0067), Nitzan's own notes to
- * Rebeka about a drafted section, human-only to write. New or changed
- * since the last scan (this task's own last_run_at) is what counts as
- * "found an update" — every comment ever left isn't re-drafted every
- * week forever.
+ * Rebeka about a drafted section, human-only to write. Exactly the
+ * sections carrying a comment are redrafted (2026-11-30). A redraft
+ * clears the comment, so one is never handled twice, and one this run
+ * had no time for is still there for the next. Before that, the scan
+ * redrafted the first few sections of the commented chapter, which
+ * could miss the commented one altogether.
  *
  * Second trigger (2026-11-02): reference material the agent has newly learned
  * (kind 'protocol', source 'reference_library' — the methodology's Corrections
@@ -31,9 +34,13 @@ const REFERENCE_AFFECTED_CHAPTERS = [
   "Quantification of Estimated Reductions and Removals",
 ];
 const DEFAULT_MAX_SECTIONS = 3;
+
+// No new section is started after these, so the last one still ends inside the 240s scheduled-task limit.
+const COMMENT_BUDGET_MS = 120_000;
+const TOTAL_BUDGET_MS = 180_000;
 export async function runWeeklyPddDevelopmentScan(ctx: ToolContext): Promise<ScheduledTaskOutcome> {
   const { query } = await import("../../db");
-  const { listPddSectionStatus, chapterTitleForSectionIndex } = await import("../../pdd/sectionStatus");
+  const { listPddSectionStatus, chapterTitleForSectionIndex, computeSectionNumbers } = await import("../../pdd/sectionStatus");
   const { draftPddChapterContent } = await import("../../tools/draftPddChapterContent");
   const { finishScheduledTask } = await import("../../reports/scheduledTaskReport");
 
@@ -54,9 +61,11 @@ export async function runWeeklyPddDevelopmentScan(ctx: ToolContext): Promise<Sch
     return { ok: false, detail: "weekly PDD Development scan: no PDD template registered yet." };
   }
 
-  const commented = sectionStatus.rows.filter(
-    (r) => r.reviewComment?.trim() && new Date(r.updatedAt).getTime() > new Date(since).getTime(),
-  );
+  const startedAt = Date.now();
+  const { redraft: commented, needsPerson } = planCommentRedraft(sectionStatus.rows);
+  const numbers = computeSectionNumbers(sectionStatus.rows);
+  const label = (r: { sectionIndex: number; sectionTitle: string }) => `${numbers[r.sectionIndex]} "${r.sectionTitle}"`;
+  const chapterOf = (index: number) => chapterTitleForSectionIndex(sectionStatus.rows, index);
 
   const paragraphs: string[] = [];
   let redraftedCount = 0;
@@ -71,23 +80,45 @@ export async function runWeeklyPddDevelopmentScan(ctx: ToolContext): Promise<Sch
   const maxSectionsParam = Number(ctx.taskParams?.maxSections);
   const maxSections = Number.isInteger(maxSectionsParam) && maxSectionsParam > 0 ? maxSectionsParam : DEFAULT_MAX_SECTIONS;
 
-  if (!commented.length) {
-    paragraphs.push(`Review comments: none added by the founder since the last scan (${since.slice(0, 10)}). This says nothing about whether the draft changed — see the redrafted sections below.`);
-  } else {
-    paragraphs.push(`${commented.length} section(s) with a new or changed review comment since the last scan:`);
-    for (const r of commented) {
-      paragraphs.push(`- "${r.sectionTitle}": ${r.reviewComment}`);
+  /** One drafting pass over exactly these sections, reported in the founder's own terms. */
+  const draftSections = async (indices: number[], titles: string[], limits: { maxSections?: number; timeBudgetMs: number }) => {
+    const result = await draftPddChapterContent(ctx, {
+      projectId: TARGET_PROJECT_ID,
+      chapterTitles: titles,
+      onlySectionIndices: indices,
+      ...limits,
+    });
+    if (!result.ok) {
+      paragraphs.push(`Could not run the drafting pass: ${result.error}`);
+      return;
     }
+    const drafted = result.data.sections.filter((s) => s.outcome === "drafted");
+    redraftedCount += drafted.length;
+    paragraphs.push(
+      drafted.length
+        ? `Redrafted ${drafted.length} section(s): ${drafted.map(label).join("; ")}. Any approval on them was cleared.`
+        : "No section was redrafted in this pass.",
+    );
+    const errors = result.data.sections.filter((s) => s.outcome === "error");
+    if (errors.length) {
+      paragraphs.push(`Failed: ${errors.map((s) => `${label(s)} (${s.detail})`).join("; ")}. Their notes are kept for the next run.`);
+    }
+  };
+
+  if (!commented.length) {
+    paragraphs.push("Review comments: none waiting. This says nothing about whether the draft changed — see below.");
+  } else {
+    paragraphs.push(`${commented.length} section(s) with a comment waiting:`);
+    for (const r of commented) paragraphs.push(`- ${label(r)}: ${r.reviewComment}`);
+    const titles = [...new Set(commented.map((r) => chapterOf(r.sectionIndex)).filter((t): t is string => Boolean(t)))];
+    await draftSections(commented.map((r) => r.sectionIndex), titles, { timeBudgetMs: COMMENT_BUDGET_MS });
   }
 
-  const chapterTitles = [
-    ...new Set([
-      ...commented
-        .map((r) => chapterTitleForSectionIndex(sectionStatus.rows, r.sectionIndex))
-        .filter((t): t is string => Boolean(t)),
-      ...(applyReference ? REFERENCE_AFFECTED_CHAPTERS : []),
-    ]),
-  ];
+  if (needsPerson.length) {
+    paragraphs.push(
+      `Comments on sections Rebeka does not draft (your own text, skipped, or no template guidance) — these need your edit: ${needsPerson.map(label).join("; ")}.`,
+    );
+  }
 
   if (applyReference) {
     paragraphs.push(
@@ -95,21 +126,12 @@ export async function runWeeklyPddDevelopmentScan(ctx: ToolContext): Promise<Sch
         ? `${newReferencePieces} new piece(s) of reference material learned since the last scan — the chapters they bear on are redrafted with it: ${REFERENCE_AFFECTED_CHAPTERS.join("; ")}.`
         : `Redrafting the chapters that VM0042's reference rules bear on (run on request): ${REFERENCE_AFFECTED_CHAPTERS.join("; ")}.`,
     );
-  }
-
-  if (chapterTitles.length) {
-    const draftResult = await draftPddChapterContent(ctx, { projectId: TARGET_PROJECT_ID, chapterTitles, maxSections });
-    if (draftResult.ok) {
-      const drafted = draftResult.data.sections.filter((s) => s.outcome === "drafted");
-      redraftedCount = drafted.length;
-      paragraphs.push(
-        drafted.length
-          ? `Redrafted ${drafted.length} section(s): ${drafted.map((s) => s.sectionTitle).join("; ")}.`
-          : "The chapters had nothing pending to redraft (comments may be on already-answered sections needing a person's own edit, not a redraft).",
-      );
-    } else {
-      paragraphs.push(`Could not run the drafting pass: ${draftResult.error}`);
-    }
+    const handled = new Set(commented.map((r) => r.sectionIndex));
+    await draftSections(
+      sectionStatus.rows.map((r) => r.sectionIndex).filter((i) => !handled.has(i)),
+      REFERENCE_AFFECTED_CHAPTERS,
+      { maxSections, timeBudgetMs: Math.max(0, TOTAL_BUDGET_MS - (Date.now() - startedAt)) },
+    );
   }
 
   // Lead with what actually happened to the PDD, so a report about "no new comments" is never read as "nothing changed".

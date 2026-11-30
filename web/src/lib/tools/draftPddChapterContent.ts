@@ -1,7 +1,7 @@
 import "server-only";
 import { audit, checkPolicy, fail, ok, requireDbMode, type ToolContext, type ToolResult } from "./context";
 import { structuredFieldsForSection, proposeStructuredFieldValue } from "../pdd/structuredFields";
-import { formatSeedAnswersBlock, needsDraft } from "../pdd/draftPlan";
+import { formatDraftBasis, formatSeedAnswersBlock, needsDraft } from "../pdd/draftPlan";
 
 interface TemplateSection {
   level: number;
@@ -347,7 +347,6 @@ export async function draftPddChapterContent(
         // Precedent search is a quality booster, not a dependency — an empty corpus or a query hiccup still lets drafting proceed.
       }
 
-      const direction = row.inputText?.trim() || row.draftedText?.trim();
       // Nitzan's own reviewComment on the CURRENT drafted_text (PDD
       // Development interface, 0067) — until now this was recorded but
       // never actually reached a redraft's prompt, so a redraft reworded
@@ -364,7 +363,7 @@ export async function draftPddChapterContent(
         `Section: "${row.sectionTitle}"\n` +
         `Verra's own guidance for this section:\n${guidance}\n\n` +
         `Project facts:\n${projectFacts}` +
-        (direction ? `\n\nDirection from the founder (raw, not final wording — write proper prose from this):\n${direction}` : "") +
+        formatDraftBasis(row.inputText, row.draftedText) +
         seedBlock +
         reviewBlock +
         excerptBlock +
@@ -399,10 +398,12 @@ export async function draftPddChapterContent(
         // Clearing review_comment once it's actually been addressed —
         // otherwise it keeps re-injecting into every future redraft of
         // this section indefinitely, not just the one that resolves it.
+        // New text is never approved text: an approval covered the version
+        // being replaced.
         await query(
           reviewBlock
-            ? `UPDATE mrv.pdd_section_status SET drafted_text = $1, status = 'drafted', updated_by = $2, review_comment = NULL WHERE status_id = $3`
-            : `UPDATE mrv.pdd_section_status SET drafted_text = $1, status = 'drafted', updated_by = $2 WHERE status_id = $3`,
+            ? `UPDATE mrv.pdd_section_status SET drafted_text = $1, status = 'drafted', updated_by = $2, review_comment = NULL, dev_approved = false WHERE status_id = $3`
+            : `UPDATE mrv.pdd_section_status SET drafted_text = $1, status = 'drafted', updated_by = $2, dev_approved = false WHERE status_id = $3`,
           [text, ctx.actor, row.statusId],
         );
         sections.push({ sectionIndex: row.sectionIndex, sectionTitle: row.sectionTitle, outcome: "drafted" });
