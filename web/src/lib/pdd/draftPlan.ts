@@ -14,6 +14,38 @@ export interface DraftPlanRow {
 export const REDRAFT_AFTER_UNAPPROVE_NOTE =
   "Approval withdrawn - redraft this section from the current questionnaire answers.";
 
+/** Left on a section whose standing instructions the founder edited, so the next run brings the text in line. */
+export const REAPPLY_INSTRUCTIONS_NOTE = "Your standing instructions changed - redraft this section to match them.";
+
+/** A note the app left itself, as opposed to the founder's own words. */
+export function isSystemNote(comment: string): boolean {
+  return [REDRAFT_AFTER_UNAPPROVE_NOTE, INTEGRATE_ANSWERS_NOTE, REAPPLY_INSTRUCTIONS_NOTE].includes(comment.trim());
+}
+
+/** A section's standing instructions once a comment has been applied: the founder's words are kept for good. */
+export function keepAsInstruction(instructions: string | null, applied: string | null): string | null {
+  const kept = instructions?.trim() ?? "";
+  const comment = applied?.trim() ?? "";
+  if (!comment || isSystemNote(comment) || kept === comment || kept.endsWith(`\n${comment}`)) return kept || null;
+  return kept ? `${kept}\n${comment}` : comment;
+}
+
+/** What the founder wrote to Rebeka about one section, framed as outranking every other source. Goes last in a prompt. */
+export function formatFounderBlock(instructions: string | null, comment: string | null): string {
+  const kept = instructions?.trim();
+  const fresh = comment?.trim();
+  if (!kept && !fresh) return "";
+  return (
+    "\n\n=== THE FOUNDER'S INSTRUCTIONS FOR THIS SECTION - HIGHEST AUTHORITY ===\n" +
+    "They override everything else you were given: your own reading of the guidance, the questionnaire answers, the " +
+    "founder's earlier input, the project facts, the previous draft, precedents, lessons, research and reference " +
+    "material. Where anything conflicts with them, follow them. Apply them silently: this document goes to Verra, so " +
+    "never mention the founder, an instruction, a comment or a review, or what the text used to say." +
+    (kept ? `\n\nStanding instructions (oldest first; a later one wins over an earlier one):\n${kept}` : "") +
+    (fresh ? `\n\nNew instruction - wins over all of the above:\n${fresh}` : "")
+  );
+}
+
 /**
  * The review comment a section should hold after its Approve toggle changes; undefined means leave it.
  *
@@ -48,7 +80,7 @@ export function afterMissingInputsAnswer(
   answer: string,
 ): { status?: "answered"; reviewComment?: string | null } {
   if (previous.status === "answered" || previous.status === "skipped") return {};
-  if (!previous.hasGuidance) return answer.trim() ? { status: "answered" } : {};
+  if (!previous.hasGuidance && previous.status !== "drafted") return answer.trim() ? { status: "answered" } : {};
   const comment = previous.reviewComment?.trim() ?? "";
   if (answer.trim()) return comment ? {} : { reviewComment: INTEGRATE_ANSWERS_NOTE };
   return comment === INTEGRATE_ANSWERS_NOTE ? { reviewComment: null } : {};
@@ -69,15 +101,18 @@ export function formatDraftBasis(inputText: string | null, draftedText: string |
 /**
  * Does this section need (re)drafting?
  *
- * A person's own answer or skip is never touched, and neither is a draft they approved — unless they
- * then left a review comment on it, which is a request to change it. `freshSince` makes a long run
- * resumable: a draft written after that moment (normally the latest SEED-answer change) already
- * reflects the current answers and is not paid for again.
+ * The founder's own comment is always applied, to any section: approved, skipped, answered in his own words or
+ * without template guidance. Without one, a person's answer or skip and an approved draft are never touched.
+ * `freshSince` makes a long run resumable: a draft written after that moment (normally the latest SEED-answer
+ * change) already reflects the current answers and is not paid for again.
  */
 export function needsDraft(row: DraftPlanRow, hasGuidance: boolean, freshSince?: Date | null): boolean {
-  if (row.sectionLevel === 1 || !hasGuidance) return false;
+  const comment = row.reviewComment?.trim() ?? "";
+  if (comment && !isSystemNote(comment)) return true;
   if (row.status === "answered" || row.status === "skipped") return false;
-  if (row.reviewComment?.trim()) return true;
+  // A system note concerns text Rebeka writes, which includes a section she drafted on an earlier comment.
+  if (comment) return row.status === "drafted" || (hasGuidance && row.sectionLevel > 1);
+  if (row.sectionLevel === 1 || !hasGuidance) return false;
   if (row.status === "drafted") {
     if (row.devApproved) return false;
     if (freshSince && new Date(row.updatedAt).getTime() > freshSince.getTime()) return false;

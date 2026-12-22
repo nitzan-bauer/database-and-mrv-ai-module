@@ -131,7 +131,8 @@ export function fieldsNeedingFill(
   section: { status: string; devApproved: boolean; reviewComment: string | null; updatedAt: string | Date },
   latestAnswerAt: Date | null,
 ): FormField[] {
-  if (section.devApproved || section.status === "skipped") return [];
+  const commented = Boolean(section.reviewComment?.trim());
+  if (!commented && (section.devApproved || section.status === "skipped")) return [];
   const time = (v: string | Date) => new Date(v).getTime();
   return fields.filter((f) => {
     if (f.fill !== "ai" || auto[f.id]) return false;

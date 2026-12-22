@@ -234,12 +234,20 @@ export async function runWeeklyResearchRound(ctx: ToolContext): Promise<Schedule
     runPddFirstDraftStep(ctx),
   ]);
 
+  // What the registry and the web turned up changes the PDD only once the founder approves it.
+  const { proposePddUpdates, proposalParagraphs } = await import("../../tools/proposePddUpdates");
+  const proposed = await proposePddUpdates(ctx, {
+    projectId: TARGET_PROJECT_ID,
+    findings: [...registry.paragraphs, ...webResearch.paragraphs].join("\n"),
+    sourceTask: TASK_KEY,
+  });
+
   const t3 = Date.now();
   const outcome = await finishScheduledTask(ctx, {
     taskKey: TASK_KEY,
     projectId: TARGET_PROJECT_ID,
     subject: `Weekly research round — ${new Date().toISOString().slice(0, 10)}`,
-    bodyParagraphs: [...registry.paragraphs, ...webResearch.paragraphs, ...pddDraft.paragraphs],
+    bodyParagraphs: [...registry.paragraphs, ...webResearch.paragraphs, ...pddDraft.paragraphs, ...proposalParagraphs(proposed)],
     memoryKind: "weekly_research_round",
   });
   console.log(`[${TASK_KEY}] finishScheduledTask: ${Date.now() - t3}ms`);

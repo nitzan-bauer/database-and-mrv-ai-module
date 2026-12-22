@@ -6,22 +6,17 @@ import { TARGET_PROJECT_ID } from "./constants";
 export const TASK_KEY = "rebeka_biweekly_new_farmer_check";
 
 /**
- * Biweekly new-farmer check (Nitzan's own spec, live this session): no
- * "INSTALLATIONS" table exists anywhere in the schema or the VM0042
- * template (confirmed by grep) — the real intent, every new farm joining
- * the project should show up in the PDD, is served by the tools that
- * already exist: import_saas_project_farms (adds the farm to mrv.farms,
- * which the SEED questionnaire's own "Participating farms and farmers"
- * auto-fact already live-counts) + draft_pdd_chapter_content (redrafts
- * the participants section's prose). Only emails when it actually found
+ * Biweekly new-farmer check (Nitzan's own spec): every farm that registers in
+ * the marketplace should reach the PDD. Since 2026-12-22 it only reports and
+ * proposes: approving a farm (decidePddProposal) imports it into mrv.farms and
+ * redrafts the participants section. Only emails when it actually found
  * something new — Nitzan's own spec for this one task, unlike the other 4.
  */
 export async function runBiweeklyNewFarmerCheck(ctx: ToolContext): Promise<ScheduledTaskOutcome> {
   const { query } = await import("../../db");
   const { listSaasFarmsSince } = await import("../../saas/saasClient");
-  const { importSaasProjectFarms } = await import("../../tools/importSaasProjectFarms");
-  const { draftPddChapterContent } = await import("../../tools/draftPddChapterContent");
-  const { listPddSectionStatus, chapterTitleForSectionIndex } = await import("../../pdd/sectionStatus");
+  const { PDD_DEVELOPMENT_URL } = await import("../../tools/proposePddUpdates");
+  const { listPddSectionStatus, computeSectionNumbers } = await import("../../pdd/sectionStatus");
   const { finishScheduledTask } = await import("../../reports/scheduledTaskReport");
 
   const own = await query<{ last_run_at: string | Date | null; created_at: string | Date }>(
@@ -55,56 +50,38 @@ export async function runBiweeklyNewFarmerCheck(ctx: ToolContext): Promise<Sched
     return outcome;
   }
 
-  const projects = await query<{ name: string; country: string }>(
-    `SELECT name, country FROM mrv.projects WHERE project_id = $1`,
-    [TARGET_PROJECT_ID],
-  );
-  if (!projects.length) {
-    return { ok: false, detail: `biweekly new-farmer check: found ${newFarms.length} new farm(s) but ${TARGET_PROJECT_ID} doesn't exist in mrv.projects.` };
-  }
-  const project = projects[0];
+  // A new farm joins the PDD only once the founder approves it: nothing is imported or redrafted here.
+  const paragraphs: string[] = [
+    `${newFarms.length} new farm(s) registered in the CarboNature marketplace: ${newFarms.map((f) => f.farm_name).join(", ")}.`,
+  ];
+  let proposedCount = 0;
 
-  const importResult = await importSaasProjectFarms(ctx, {
-    projectId: TARGET_PROJECT_ID,
-    projectName: project.name,
-    country: project.country,
-    saasFarmIds: newFarms.map((f) => f.id),
-  });
-
-  const paragraphs: string[] = [];
-  let redrafted = false;
-
-  if (!importResult.ok) {
-    paragraphs.push(`Found ${newFarms.length} new farm(s) in the SaaS marketplace, but importing them failed: ${importResult.error}`);
-  } else {
-    paragraphs.push(
-      `${importResult.data.farms.length} new farm(s) joined the project and were added to the PDD's participating-farms data:`,
-    );
-    for (const f of importResult.data.farms) paragraphs.push(`- ${f.name}`);
-
-    const sectionStatus = await listPddSectionStatus(query, TARGET_PROJECT_ID);
-    if (sectionStatus) {
-      const participantsRow = sectionStatus.rows.find((r) => /participant/i.test(r.sectionTitle));
-      const chapterTitle = participantsRow
-        ? chapterTitleForSectionIndex(sectionStatus.rows, participantsRow.sectionIndex)
-        : null;
-      if (chapterTitle) {
-        const draftResult = await draftPddChapterContent(ctx, { projectId: TARGET_PROJECT_ID, chapterTitles: [chapterTitle], maxSections: 3 });
-        if (draftResult.ok) {
-          const drafted = draftResult.data.sections.filter((s) => s.outcome === "drafted");
-          redrafted = drafted.length > 0;
-          paragraphs.push(
-            drafted.length
-              ? `Redrafted "${chapterTitle}" to reflect the new participant list.`
-              : `"${chapterTitle}" had nothing pending to redraft.`,
-          );
-        } else {
-          paragraphs.push(`Could not redraft "${chapterTitle}": ${draftResult.error}`);
-        }
-      } else {
-        paragraphs.push('No "Project Participants"-titled section found in the registered PDD template to redraft.');
-      }
+  const sectionStatus = await listPddSectionStatus(query, TARGET_PROJECT_ID);
+  const participants = sectionStatus?.rows.find((r) => /participant/i.test(r.sectionTitle) && (r.draftedText || r.inputText));
+  const target = participants ?? sectionStatus?.rows.find((r) => r.draftedText || r.inputText);
+  if (sectionStatus && target) {
+    const numbers = computeSectionNumbers(sectionStatus.rows);
+    for (const farm of newFarms) {
+      await query(
+        `INSERT INTO mrv.pdd_update_proposals
+           (project_id, template_id, section_index, section_label, change_summary, evidence, source_task, payload)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)`,
+        [
+          TARGET_PROJECT_ID,
+          sectionStatus.templateId,
+          target.sectionIndex,
+          `${numbers[target.sectionIndex]} "${target.sectionTitle}"`,
+          `Add the farm ${farm.farm_name} to the project and to the list of participating farms.`,
+          "Registered in the CarboNature marketplace",
+          TASK_KEY,
+          JSON.stringify({ saasFarmIds: [farm.id] }),
+        ],
+      );
+      proposedCount++;
     }
+    paragraphs.push(`Nothing was added or changed. Approve each farm at ${PDD_DEVELOPMENT_URL}`);
+  } else {
+    paragraphs.push("Nothing was added or changed: the PDD has no drafted section to propose the update on yet.");
   }
 
   const outcome = await finishScheduledTask(ctx, {
@@ -116,5 +93,5 @@ export async function runBiweeklyNewFarmerCheck(ctx: ToolContext): Promise<Sched
     sendEmail: true,
   });
 
-  return { ok: outcome.ok, detail: `${outcome.detail} (${newFarms.length} new farm(s), chapter redrafted: ${redrafted}.)` };
+  return { ok: outcome.ok, detail: `${outcome.detail} (${newFarms.length} new farm(s), PDD updates proposed: ${proposedCount}.)` };
 }

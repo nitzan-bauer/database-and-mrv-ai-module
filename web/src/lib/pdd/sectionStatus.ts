@@ -13,6 +13,8 @@ export interface PddSectionStatusRow {
   questionHint: string | null;
   /** Nitzan's own comments/tasks to Rebeka about the drafted answer — human-only, PDD Development interface (0067). */
   reviewComment: string | null;
+  /** Comments already applied to this section, binding on every later redraft (0132). */
+  founderInstructions: string | null;
   /** Nitzan approved this section's drafted answer in the PDD Development interface — independent of `status`. */
   devApproved: boolean;
   /** Verra's own guidance/question text for this section, verbatim from the registered template — not written by us. */
@@ -77,10 +79,11 @@ export async function listPddSectionStatus(
     updated_at: string;
     question_hint: string | null;
     review_comment: string | null;
+    founder_instructions: string | null;
     dev_approved: boolean;
   }>(
     `SELECT status_id, section_index, section_title, section_level, status, input_text, drafted_text, updated_at,
-            question_hint, review_comment, dev_approved
+            question_hint, review_comment, founder_instructions, dev_approved
        FROM mrv.pdd_section_status
       WHERE project_id = $1 AND template_id = $2
       ORDER BY section_index`,
@@ -102,6 +105,7 @@ export async function listPddSectionStatus(
       updatedAt: r.updated_at,
       questionHint: r.question_hint,
       reviewComment: r.review_comment,
+      founderInstructions: r.founder_instructions,
       devApproved: r.dev_approved,
       guidance: template.structure[r.section_index]?.body?.trim() || null,
     })),

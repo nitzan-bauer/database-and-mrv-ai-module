@@ -4,11 +4,14 @@ import { DATA_MODE } from "@/lib/env";
 import { DevelopmentChapterBlock } from "@/components/agents/DevelopmentChapterBlock";
 import { EligibilityPackPanel } from "@/components/agents/EligibilityPackPanel";
 import { ProjectSwitcher } from "@/components/agents/ProjectSwitcher";
+import { PddProposalsPanel } from "@/components/agents/PddProposalsPanel";
 import type { ToolResult } from "@/lib/tools/context";
 import type { UpdatedPddSectionStatus } from "@/lib/tools/updatePddSectionStatus";
 import type { CompiledEligibilityPack } from "@/lib/tools/compileEligibilityEvidencePack";
 
 export const dynamic = "force-dynamic";
+// Approving a proposed update fills the section's tables and redrafts it before answering.
+export const maxDuration = 120;
 
 async function updateSectionAction(input: {
   projectId: string;
@@ -18,6 +21,7 @@ async function updateSectionAction(input: {
   inputText?: string;
   missingInputsAnswer?: string;
   reviewComment?: string;
+  founderInstructions?: string;
   devApproved?: boolean;
   structuredField?: { fieldKey: string; fieldValue: string | null };
 }): Promise<ToolResult<UpdatedPddSectionStatus>> {
@@ -25,6 +29,14 @@ async function updateSectionAction(input: {
   const session = await auth().catch(() => null);
   const { updatePddSectionStatus } = await import("@/lib/tools/updatePddSectionStatus");
   return updatePddSectionStatus({ actor: session?.user?.email ?? "unknown", actorKind: "human" }, input);
+}
+
+async function decideProposalAction(input: { proposalId: string; decision: "approve" | "reject" }) {
+  "use server";
+  const session = await auth().catch(() => null);
+  if (!session?.user?.email) return { ok: false as const, error: "Sign in to decide on a proposed update." };
+  const { decidePddProposal } = await import("@/lib/tools/decidePddProposal");
+  return decidePddProposal({ actor: session.user.email, actorKind: "human" }, input);
 }
 
 async function compileEligibilityPackAction(input: { projectId: string }): Promise<ToolResult<CompiledEligibilityPack>> {
@@ -84,6 +96,18 @@ export default async function PddDevelopmentPage({
       </div>
     );
   }
+
+  const proposals = await query<{
+    proposal_id: string;
+    section_label: string;
+    change_summary: string;
+    evidence: string | null;
+    raised_on: string;
+  }>(
+    `SELECT proposal_id, section_label, change_summary, evidence, to_char(created_at, 'YYYY-MM-DD') AS raised_on
+       FROM mrv.pdd_update_proposals WHERE project_id = $1 AND status = 'pending' ORDER BY created_at, section_index`,
+    [project.projectId],
+  );
 
   const sectionNumbers = computeSectionNumbers(result.rows);
   const l1Rows = result.rows.filter((r) => r.sectionLevel === 1);
@@ -159,6 +183,17 @@ export default async function PddDevelopmentPage({
           </p>
         </div>
       </div>
+
+      <PddProposalsPanel
+        proposals={proposals.map((p) => ({
+          proposalId: p.proposal_id,
+          sectionLabel: p.section_label,
+          change: p.change_summary,
+          evidence: p.evidence,
+          raisedOn: p.raised_on,
+        }))}
+        action={decideProposalAction}
+      />
 
       <EligibilityPackPanel
         projectId={project.projectId}

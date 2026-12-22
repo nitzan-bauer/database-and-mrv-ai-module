@@ -22,7 +22,7 @@ export const dynamic = "force-dynamic";
 // 45s timeout runAgentTask now gives an interactive "Ask <Agent>" turn —
 // without raising this, the platform would kill the Server Action before
 // that timeout ever gets a chance to matter.
-export const maxDuration = 60;
+export const maxDuration = 280;
 
 /** Save one SEED-questionnaire answer, as the signed-in person. */
 async function updateSeedAnswerAction(input: {

@@ -4,6 +4,9 @@ import {
   afterMissingInputsAnswer,
   commentAfterApprovalChange,
   formatDraftBasis,
+  formatFounderBlock,
+  keepAsInstruction,
+  REAPPLY_INSTRUCTIONS_NOTE,
   formatSeedAnswersBlock,
   INTEGRATE_ANSWERS_NOTE,
   needsDraft,
@@ -106,8 +109,8 @@ test("the weekly scan redrafts exactly the sections with a waiting note, however
     { ...row({ reviewComment: "  " }), sectionIndex: 6, guidance: "g" },
   ];
   const plan = planCommentRedraft(rows);
-  assert.deepEqual(plan.redraft.map((r) => r.sectionIndex), [2, 3]);
-  assert.deepEqual(plan.needsPerson.map((r) => r.sectionIndex), [4, 5]);
+  assert.deepEqual(plan.redraft.map((r) => r.sectionIndex), [2, 3, 4, 5]);
+  assert.deepEqual(plan.needsPerson.map((r) => r.sectionIndex), []);
 });
 
 test("the weekly research round drafts only sections that were never drafted", () => {
@@ -122,4 +125,33 @@ test("the weekly research round drafts only sections that were never drafted", (
     { ...base, ...row({ status: "pending", devApproved: true }), sectionIndex: 7 },
   ];
   assert.deepEqual(planFirstDrafts(rows).map((r) => r.sectionIndex), [1]);
+});
+
+test("the founder's comment is applied to any section, a note the app left only where Rebeka writes", () => {
+  for (const over of [{ status: "answered" as const }, { status: "skipped" as const }, { devApproved: true }, { sectionLevel: 1 }]) {
+    assert.equal(needsDraft(row({ ...over, reviewComment: "correct the county" }), false), true);
+  }
+  assert.equal(needsDraft(row({ status: "answered", reviewComment: REDRAFT_AFTER_UNAPPROVE_NOTE }), true), false);
+  assert.equal(needsDraft(row({ reviewComment: REAPPLY_INSTRUCTIONS_NOTE }), false), true);
+  assert.equal(needsDraft(row(), false), false);
+});
+
+test("an applied comment is kept as a standing instruction, the app's own notes are not", () => {
+  assert.equal(keepAsInstruction(null, "five farms"), "five farms");
+  assert.equal(keepAsInstruction("five farms", "Timau, not Nairobi"), "five farms\nTimau, not Nairobi");
+  assert.equal(keepAsInstruction("five farms\nTimau", "Timau"), "five farms\nTimau");
+  assert.equal(keepAsInstruction("five farms", INTEGRATE_ANSWERS_NOTE), "five farms");
+  assert.equal(keepAsInstruction(null, "  "), null);
+});
+
+test("the founder's block carries both, with the new instruction winning, and is empty without them", () => {
+  const block = formatFounderBlock("five farms", "use hectares");
+  assert.match(block, /HIGHEST AUTHORITY[\s\S]*five farms[\s\S]*wins over all of the above:\nuse hectares/);
+  assert.equal(formatFounderBlock(null, " "), "");
+});
+
+test("an answer on a section she drafted on a comment asks for a redraft rather than replacing the text", () => {
+  assert.deepEqual(afterMissingInputsAnswer({ status: "drafted", reviewComment: null, hasGuidance: false }, "x"), {
+    reviewComment: INTEGRATE_ANSWERS_NOTE,
+  });
 });

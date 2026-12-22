@@ -16,6 +16,7 @@ type UpdateAction = (input: {
   status?: "pending" | "answered" | "skipped";
   inputText?: string;
   reviewComment?: string;
+  founderInstructions?: string;
   devApproved?: boolean;
   structuredField?: { fieldKey: string; fieldValue: string | null };
 }) => Promise<ToolResult<UpdatedPddSectionStatus>>;
@@ -92,6 +93,7 @@ export function DevelopmentChapterBlock({
               inputText={s.inputText}
               missingInputs={missingInputsBySection[s.sectionIndex] ?? []}
               reviewComment={s.reviewComment}
+              founderInstructions={s.founderInstructions}
               devApproved={s.devApproved}
               ghgTable={ghgTableBySection?.[s.sectionIndex]}
               formFields={formFieldsBySection?.[s.sectionIndex]}

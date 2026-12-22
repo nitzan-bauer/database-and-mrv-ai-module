@@ -1,6 +1,6 @@
 import "server-only";
 import { audit, checkPolicy, fail, ok, requireDbMode, type ToolContext, type ToolResult } from "./context";
-import { afterMissingInputsAnswer, commentAfterApprovalChange } from "../pdd/draftPlan";
+import { afterMissingInputsAnswer, commentAfterApprovalChange, isSystemNote, REAPPLY_INSTRUCTIONS_NOTE } from "../pdd/draftPlan";
 
 export interface UpdatedPddSectionStatus {
   statusId: string;
@@ -40,6 +40,8 @@ export async function updatePddSectionStatus(
     missingInputsAnswer?: string;
     /** PDD Development interface (0067): Nitzan's comments/tasks to Rebeka on the drafted answer. Omit to leave unchanged. */
     reviewComment?: string;
+    /** The applied comments binding on this section (0132). Editing them asks for a redraft. Omit to leave unchanged. */
+    founderInstructions?: string;
     /** PDD Development interface (0067): approve this section's drafted answer. Omit to leave unchanged. */
     devApproved?: boolean;
     /**
@@ -75,6 +77,7 @@ export async function updatePddSectionStatus(
     input.missingInputsAnswer === undefined &&
     input.reviewComment === undefined &&
     input.devApproved === undefined &&
+    input.founderInstructions === undefined &&
     input.structuredField === undefined
   ) {
     return fail("updatePddSectionStatus: nothing to update — pass status, reviewComment, devApproved, or structuredField.");
@@ -143,10 +146,26 @@ export async function updatePddSectionStatus(
     }
   }
 
+  if (input.founderInstructions !== undefined) {
+    const instructions = input.founderInstructions.trim();
+    sets.push(`founder_instructions = $${++i}`);
+    values.push(instructions || null);
+    const previous = await query<{ review_comment: string | null }>(
+      `SELECT review_comment FROM mrv.pdd_section_status WHERE project_id = $1 AND template_id = $2 AND section_index = $3`,
+      [input.projectId, input.templateId, input.sectionIndex],
+    );
+    const pending = previous[0]?.review_comment?.trim() ?? "";
+    // A comment already waiting gets the section redrafted anyway, with the edited instructions.
+    if (!pending || isSystemNote(pending)) {
+      sets.push(`review_comment = $${++i}`);
+      values.push(instructions ? REAPPLY_INSTRUCTIONS_NOTE : null);
+    }
+  }
+
   // Withdrawing an approval must get the section redrafted on the next run (see commentAfterApprovalChange).
   // Skipped when this call carries its own comment. input.reviewComment stays untouched, so the note is
   // recorded as a 'rejected' signal below, not as a correction the founder wrote.
-  if (input.devApproved !== undefined && input.reviewComment === undefined) {
+  if (input.devApproved !== undefined && input.reviewComment === undefined && input.founderInstructions === undefined) {
     const previous = await query<{ dev_approved: boolean; review_comment: string | null }>(
       `SELECT dev_approved, review_comment FROM mrv.pdd_section_status
         WHERE project_id = $1 AND template_id = $2 AND section_index = $3`,

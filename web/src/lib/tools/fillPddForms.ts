@@ -1,6 +1,7 @@
 import "server-only";
 import { audit, checkPolicy, fail, ok, requireDbMode, type ToolContext, type ToolResult } from "./context";
 import { latestSeedAnswerAt, loadDraftContext } from "../pdd/draftContext";
+import { formatFounderBlock } from "../pdd/draftPlan";
 import { FIELDS_BY_SECTION, loadPddForm } from "../pdd/formData";
 import { FORM_AGENT, fieldsNeedingFill, parseFormAnswer } from "../pdd/formModel";
 import type { FormField } from "../pdd/formXml";
@@ -114,8 +115,8 @@ export async function fillPddForms(
       `Project facts:\n${context.projectFacts}` +
       context.seedBlock +
       (row.inputText?.trim() ? `\n\nFrom the founder for this section:\n${row.inputText.trim()}` : "") +
-      (row.reviewComment?.trim() ? `\n\nThe founder's note on this section — follow it:\n${row.reviewComment.trim()}` : "") +
-      (row.draftedText?.trim() ? `\n\nCurrent draft of this section:\n${row.draftedText.trim()}` : "");
+      (row.draftedText?.trim() ? `\n\nCurrent draft of this section:\n${row.draftedText.trim()}` : "") +
+      formatFounderBlock(row.founderInstructions, row.reviewComment);
     try {
       const resp = await provider.complete({
         system: FORM_SYSTEM_PROMPT,

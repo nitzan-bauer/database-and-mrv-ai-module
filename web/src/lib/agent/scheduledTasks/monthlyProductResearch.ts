@@ -199,57 +199,27 @@ async function runResearchStep(ctx: ToolContext): Promise<{ paragraphs: string[]
   return { paragraphs, pagesRead: fetched.length, accessFailed };
 }
 
-/** Redrafts the PDD's "Project Activities" section. Shares no state with the research step above, so the two run concurrently rather than one after the other. */
-async function runPddRedraftStep(ctx: ToolContext): Promise<{ paragraphs: string[]; redrafted: boolean }> {
-  const { query } = await import("../../db");
-  const { draftPddChapterContent } = await import("../../tools/draftPddChapterContent");
-  const { listPddSectionStatus, chapterTitleForSectionIndex } = await import("../../pdd/sectionStatus");
-
-  const t3 = Date.now();
-  const sectionStatus = await listPddSectionStatus(query, TARGET_PROJECT_ID);
-  if (!sectionStatus) return { paragraphs: [], redrafted: false };
-
-  const activityRow = sectionStatus.rows.find((r) => /project activit/i.test(r.sectionTitle));
-  const chapterTitle = activityRow ? chapterTitleForSectionIndex(sectionStatus.rows, activityRow.sectionIndex) : null;
-  if (!chapterTitle) {
-    return { paragraphs: ['No "Project Activities" section found in the registered PDD template.'], redrafted: false };
-  }
-
-  const draftResult = await draftPddChapterContent(ctx, { projectId: TARGET_PROJECT_ID, chapterTitles: [chapterTitle], maxSections: 3 });
-  console.log(`[${TASK_KEY}] draftPddChapterContent: ${Date.now() - t3}ms`);
-  if (!draftResult.ok) {
-    return { paragraphs: [`Could not redraft "${chapterTitle}": ${draftResult.error}`], redrafted: false };
-  }
-  const draftedTitles = draftResult.data.sections.filter((s) => s.outcome === "drafted").map((s) => s.sectionTitle);
-  return {
-    paragraphs: [
-      draftedTitles.length
-        ? `Redrafted "${chapterTitle}" in light of this research: ${draftedTitles.join("; ")}.`
-        : `"${chapterTitle}" had nothing pending to redraft this month.`,
-    ],
-    redrafted: draftedTitles.length > 0,
-  };
-}
-
 export async function runMonthlyProductResearch(ctx: ToolContext): Promise<ScheduledTaskOutcome> {
   const { finishScheduledTask } = await import("../../reports/scheduledTaskReport");
 
-  // These two pipelines touch different parts of the project (manufacturer
-  // research vs. the PDD's own Project Activities section) and neither
-  // reads the other's output, so they run concurrently rather than
-  // sequentially. Confirmed live this session: run one after the other and
-  // the whole task's real wall-clock time landed at 86-97s, well past
-  // Vercel's 60s function ceiling for the cron route this runs in —
-  // running them side by side brings the total down toward the slower of
-  // the two alone, not their sum.
-  const [research, pddRedraft] = await Promise.all([runResearchStep(ctx), runPddRedraftStep(ctx)]);
+  const research = await runResearchStep(ctx);
+
+  // What the pages say changes the PDD only once the founder approves it.
+  const { proposePddUpdates, proposalParagraphs } = await import("../../tools/proposePddUpdates");
+  const proposed = await proposePddUpdates(ctx, {
+    projectId: TARGET_PROJECT_ID,
+    findings: research.paragraphs.join("\n"),
+    sourceTask: TASK_KEY,
+    timeoutMs: 40_000,
+  });
+  const proposedCount = proposed.ok ? proposed.data.proposals.length : 0;
 
   const t4 = Date.now();
   const outcome = await finishScheduledTask(ctx, {
     taskKey: TASK_KEY,
     projectId: TARGET_PROJECT_ID,
     subject: `Monthly product research — ${new Date().toISOString().slice(0, 10)}`,
-    bodyParagraphs: [...research.paragraphs, ...pddRedraft.paragraphs],
+    bodyParagraphs: [...research.paragraphs, ...proposalParagraphs(proposed)],
     memoryKind: "product_research",
   });
   console.log(`[${TASK_KEY}] finishScheduledTask (PDF+email+lesson): ${Date.now() - t4}ms`);
@@ -263,7 +233,7 @@ export async function runMonthlyProductResearch(ctx: ToolContext): Promise<Sched
   // is lost; only the reported outcome changes.
   const ok = outcome.ok && !research.accessFailed;
   const detail = research.accessFailed
-    ? `${outcome.detail} — ACCESS FAILURE: ${research.accessFailed}. (${research.pagesRead} product page(s) read, chapter redrafted: ${pddRedraft.redrafted}.)`
-    : `${outcome.detail} (${research.pagesRead} product page(s) read, chapter redrafted: ${pddRedraft.redrafted}.)`;
+    ? `${outcome.detail} — ACCESS FAILURE: ${research.accessFailed}. (${research.pagesRead} product page(s) read, PDD updates proposed: ${proposedCount}.)`
+    : `${outcome.detail} (${research.pagesRead} product page(s) read, PDD updates proposed: ${proposedCount}.)`;
   return { ok, detail };
 }

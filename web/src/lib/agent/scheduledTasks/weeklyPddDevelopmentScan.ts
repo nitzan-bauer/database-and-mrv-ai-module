@@ -22,10 +22,10 @@ export const TASK_KEY = "rebeka_weekly_pdd_development_scan";
  * Second trigger (2026-11-02): reference material the agent has newly learned
  * (kind 'protocol', source 'reference_library' — the methodology's Corrections
  * & Clarifications and the like, stored by referenceIngest.ts) since the last
- * scan. The chapters those rules bear on are redrafted too, so what she learns
- * actually reaches the PDD instead of waiting for someone to leave a comment.
+ * scan. Since 2026-12-22 it changes nothing by itself: the sections those rules
+ * affect are proposed to the founder, who approves each one (proposePddUpdates).
  * A manual run can force it with taskParams.applyReferenceLibrary = "true" and
- * lift the per-run section cap with taskParams.maxSections.
+ * change the per-run cap on proposals with taskParams.maxSections.
  */
 
 // Chapters of the VCS PDD template that VM0042's rules (baseline per eligibility area, additionality,
@@ -34,11 +34,10 @@ const REFERENCE_AFFECTED_CHAPTERS = [
   "Application of Methodology",
   "Quantification of Estimated Reductions and Removals",
 ];
-const DEFAULT_MAX_SECTIONS = 3;
+const DEFAULT_MAX_PROPOSALS = 4;
 
 // No new section is started after these, so the last one still ends inside the 240s scheduled-task limit.
 const COMMENT_BUDGET_MS = 120_000;
-const TOTAL_BUDGET_MS = 180_000;
 // The table filling's share of the comment budget; it comes first because drafting clears the note.
 const FORMS_BUDGET_MS = 40_000;
 export async function runWeeklyPddDevelopmentScan(ctx: ToolContext): Promise<ScheduledTaskOutcome> {
@@ -46,6 +45,7 @@ export async function runWeeklyPddDevelopmentScan(ctx: ToolContext): Promise<Sch
   const { listPddSectionStatus, chapterTitleForSectionIndex, computeSectionNumbers } = await import("../../pdd/sectionStatus");
   const { draftPddChapterContent } = await import("../../tools/draftPddChapterContent");
   const { finishScheduledTask } = await import("../../reports/scheduledTaskReport");
+  const { proposePddUpdates, proposalParagraphs } = await import("../../tools/proposePddUpdates");
 
   const own = await query<{ last_run_at: string | Date | null }>(
     `SELECT last_run_at FROM mrv.scheduled_tasks WHERE task_key = $1`,
@@ -81,10 +81,10 @@ export async function runWeeklyPddDevelopmentScan(ctx: ToolContext): Promise<Sch
   const newReferencePieces = Number(newReference[0]?.n ?? 0);
   const applyReference = newReferencePieces > 0 || ctx.taskParams?.applyReferenceLibrary === "true";
   const maxSectionsParam = Number(ctx.taskParams?.maxSections);
-  const maxSections = Number.isInteger(maxSectionsParam) && maxSectionsParam > 0 ? maxSectionsParam : DEFAULT_MAX_SECTIONS;
+  const maxProposals = Number.isInteger(maxSectionsParam) && maxSectionsParam > 0 ? maxSectionsParam : DEFAULT_MAX_PROPOSALS;
 
   /** One drafting pass over exactly these sections, reported in the founder's own terms. */
-  const draftSections = async (indices: number[], titles: string[], limits: { maxSections?: number; timeBudgetMs: number }) => {
+  const draftSections = async (indices: number[], titles: string[], limits: { timeBudgetMs: number }) => {
     const result = await draftPddChapterContent(ctx, {
       projectId: TARGET_PROJECT_ID,
       chapterTitles: titles,
@@ -138,32 +138,42 @@ export async function runWeeklyPddDevelopmentScan(ctx: ToolContext): Promise<Sch
 
   if (needsPerson.length) {
     paragraphs.push(
-      `Comments on sections Rebeka does not draft (your own text, skipped, or no template guidance) — these need your edit: ${needsPerson.map(label).join("; ")}.`,
+      `Notes on sections Rebeka cannot redraft — these need your edit: ${needsPerson.map(label).join("; ")}.`,
     );
   }
 
   if (applyReference) {
     paragraphs.push(
       newReferencePieces > 0
-        ? `${newReferencePieces} new piece(s) of reference material learned since the last scan — the chapters they bear on are redrafted with it: ${REFERENCE_AFFECTED_CHAPTERS.join("; ")}.`
-        : `Redrafting the chapters that VM0042's reference rules bear on (run on request): ${REFERENCE_AFFECTED_CHAPTERS.join("; ")}.`,
+        ? `${newReferencePieces} new piece(s) of reference material learned since the last scan.`
+        : "Checking the PDD against the reference material (run on request).",
     );
-    const handled = new Set(commented.map((r) => r.sectionIndex));
-    await draftSections(
-      sectionStatus.rows.map((r) => r.sectionIndex).filter((i) => !handled.has(i)),
-      REFERENCE_AFFECTED_CHAPTERS,
-      { maxSections, timeBudgetMs: Math.max(0, TOTAL_BUDGET_MS - (Date.now() - startedAt)) },
+    const material = await query<{ content: string }>(
+      `SELECT content FROM mrv.agent_memory
+        WHERE kind = 'protocol' AND metadata->>'source' = 'reference_library' AND created_at > $1
+        ORDER BY created_at DESC LIMIT 12`,
+      [ctx.taskParams?.applyReferenceLibrary === "true" ? "1970-01-01T00:00:00Z" : since],
+    );
+    const affected = sectionStatus.rows
+      .filter((r) => REFERENCE_AFFECTED_CHAPTERS.includes(chapterOf(r.sectionIndex) ?? ""))
+      .map((r) => r.sectionIndex);
+    paragraphs.push(
+      ...proposalParagraphs(
+        await proposePddUpdates(ctx, {
+          projectId: TARGET_PROJECT_ID,
+          findings: material.map((m) => m.content.slice(0, 1000)).join("\n\n"),
+          sourceTask: TASK_KEY,
+          onlySectionIndices: affected,
+          maxProposals,
+        }),
+      ),
     );
   }
 
   // Lead with what actually happened to the PDD, so a report about "no new comments" is never read as "nothing changed".
-  const reasons = [
-    commented.length ? `${commented.length} review comment(s)` : "",
-    newReferencePieces > 0 ? `${newReferencePieces} new piece(s) of reference material` : "",
-  ].filter(Boolean);
   paragraphs.unshift(
     redraftedCount
-      ? `Summary: ${redraftedCount} PDD section(s) were redrafted because of ${reasons.join(" and ") || "a requested run"}. The previous versions are kept in each section's history.`
+      ? `Summary: ${redraftedCount} PDD section(s) were redrafted because of your comments. The previous versions are kept in each section's history.`
       : "Summary: no PDD section was redrafted this scan.",
   );
 

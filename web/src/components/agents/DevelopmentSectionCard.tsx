@@ -15,6 +15,7 @@ type UpdateAction = (input: {
   inputText?: string;
   missingInputsAnswer?: string;
   reviewComment?: string;
+  founderInstructions?: string;
   devApproved?: boolean;
   structuredField?: { fieldKey: string; fieldValue: string | null };
 }) => Promise<ToolResult<UpdatedPddSectionStatus>>;
@@ -48,6 +49,7 @@ export function DevelopmentSectionCard({
   inputText: initialInputText,
   missingInputs,
   reviewComment: initialReviewComment,
+  founderInstructions: initialInstructions,
   devApproved: initialDevApproved,
   ghgTable,
   formFields,
@@ -67,6 +69,7 @@ export function DevelopmentSectionCard({
   inputText: string | null;
   missingInputs: string[];
   reviewComment: string | null;
+  founderInstructions: string | null;
   devApproved: boolean;
   /**
    * Real rows from mrv.ghg_reduction_estimates (same source and same
@@ -90,6 +93,15 @@ export function DevelopmentSectionCard({
   const [devApproved, setDevApproved] = useState(initialDevApproved);
   const [savedInput, setSavedInput] = useState(true);
   const [savedComment, setSavedComment] = useState(true);
+  const [instructions, setInstructions] = useState(initialInstructions ?? "");
+  const [savedInstructions, setSavedInstructions] = useState(true);
+  // A redraft moves the comment into the standing instructions; follow it when the page reloads its data.
+  const [seen, setSeen] = useState({ comment: initialReviewComment, instructions: initialInstructions });
+  if (seen.comment !== initialReviewComment || seen.instructions !== initialInstructions) {
+    setSeen({ comment: initialReviewComment, instructions: initialInstructions });
+    if (savedComment) setReviewComment(initialReviewComment ?? "");
+    if (savedInstructions) setInstructions(initialInstructions ?? "");
+  }
   const [pending, start] = useTransition();
 
   const [formValues, setFormValues] = useState(initialFormValues ?? {});
@@ -110,6 +122,13 @@ export function DevelopmentSectionCard({
     start(async () => {
       await action({ projectId, templateId, sectionIndex, reviewComment });
       setSavedComment(true);
+    });
+  }
+  function saveInstructions() {
+    start(async () => {
+      const res = await action({ projectId, templateId, sectionIndex, founderInstructions: instructions });
+      setSavedInstructions(true);
+      if (res.ok && savedComment) setReviewComment(res.data.reviewComment ?? "");
     });
   }
   function toggleApproved() {
@@ -225,7 +244,7 @@ export function DevelopmentSectionCard({
 
         {/* Row 2, Window A — comments/tasks to Rebeka */}
         <div>
-          <p className="mb-1 text-[10.5px] font-semibold uppercase tracking-wide text-faint">Your comments / tasks for Rebeka</p>
+          <p className="mb-1 text-[10.5px] font-semibold uppercase tracking-wide text-faint">Your comments / tasks for Rebeka — highest authority</p>
           <textarea
             value={reviewComment}
             onChange={(e) => {
@@ -258,6 +277,25 @@ export function DevelopmentSectionCard({
             className="w-full rounded-md border border-line bg-white p-1.5 text-[12px]"
           />
         </div>
+        {(instructions || initialInstructions) && (
+          <div className="md:col-span-2">
+            <p className="mb-1 text-[10.5px] font-semibold uppercase tracking-wide text-faint">
+              Your saved comments — binding on every redraft
+            </p>
+            <textarea
+              value={instructions}
+              onChange={(e) => {
+                setInstructions(e.target.value);
+                setSavedInstructions(false);
+              }}
+              onBlur={() => {
+                if (!savedInstructions) saveInstructions();
+              }}
+              rows={2}
+              className="w-full rounded-md border border-sage-300 bg-sage-50 p-1.5 text-[12px]"
+            />
+          </div>
+        )}
       </div>
       {pending && <p className="mt-1 text-[10.5px] text-faint">saving…</p>}
     </div>

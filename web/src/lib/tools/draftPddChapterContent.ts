@@ -1,6 +1,6 @@
 import "server-only";
 import { audit, checkPolicy, fail, ok, requireDbMode, type ToolContext, type ToolResult } from "./context";
-import { formatDraftBasis, needsDraft } from "../pdd/draftPlan";
+import { formatDraftBasis, formatFounderBlock, keepAsInstruction, needsDraft } from "../pdd/draftPlan";
 import { loadDraftContext } from "../pdd/draftContext";
 import { FIELDS_BY_SECTION, loadPddForm } from "../pdd/formData";
 import { describeFilledFields } from "../pdd/formModel";
@@ -52,6 +52,8 @@ const DRAFTING_SYSTEM_PROMPT =
   "Never reproduce that as a markdown table — no '|' characters, no '---' separator rows, no markdown of any " +
   "kind. Instead write each row as its own line: 'Row label: value'. One fact per line, plain text only. " +
   "Output only the section's prose — no heading, no preamble.\n\n" +
+  "Instructions marked as the founder's HIGHEST AUTHORITY outrank every other source you are given. Follow them " +
+  "exactly and never refer to them in the text.\n\n" +
   "When you are told what the section's tables and checkboxes hold, they are filled separately and this overrides " +
   "the two rules above about table rows: write only the prose the section needs around them, never repeat them as " +
   "lines or restate their rows, and write no [NEEDS: ...] for a field shown as still empty (the founder gets that " +
@@ -229,29 +231,18 @@ export async function draftPddChapterContent(
     const chapterRows = result.rows.filter((r) => r.sectionIndex >= range.start && r.sectionIndex < range.end);
 
     for (const row of chapterRows) {
-      if (row.sectionLevel === 1) continue; // the chapter header itself carries no content requirement
       if (input.onlySectionIndices && !input.onlySectionIndices.includes(row.sectionIndex)) continue; // targeted redraft
 
       if (maxSections !== undefined && draftedThisCall >= maxSections) break outer;
       if (input.timeBudgetMs !== undefined && Date.now() - startedAt >= input.timeBudgetMs) break outer;
 
-      if (row.status === "answered") {
-        sections.push({ sectionIndex: row.sectionIndex, sectionTitle: row.sectionTitle, outcome: "kept_answered" });
-        continue;
-      }
-      if (row.status === "skipped") {
-        sections.push({ sectionIndex: row.sectionIndex, sectionTitle: row.sectionTitle, outcome: "kept_skipped" });
-        continue;
-      }
-
-      const guidance = structure[row.sectionIndex]?.body?.trim();
-      if (!guidance) {
-        sections.push({ sectionIndex: row.sectionIndex, sectionTitle: row.sectionTitle, outcome: "no_guidance" });
-        continue;
-      }
-
-      if (!needsDraft(row, true, input.freshSince)) {
-        sections.push({ sectionIndex: row.sectionIndex, sectionTitle: row.sectionTitle, outcome: "kept_current" });
+      const guidance = structure[row.sectionIndex]?.body?.trim() ?? "";
+      if (!needsDraft(row, Boolean(guidance), input.freshSince)) {
+        // A chapter header carries no content of its own, so it isn't worth reporting.
+        if (row.sectionLevel === 1) continue;
+        const outcome =
+          row.status === "answered" ? "kept_answered" : row.status === "skipped" ? "kept_skipped" : guidance ? "kept_current" : "no_guidance";
+        sections.push({ sectionIndex: row.sectionIndex, sectionTitle: row.sectionTitle, outcome });
         continue;
       }
       attempted++;
@@ -276,14 +267,8 @@ export async function draftPddChapterContent(
         // Precedent search is a quality booster, not a dependency — an empty corpus or a query hiccup still lets drafting proceed.
       }
 
-      // Nitzan's own reviewComment on the CURRENT drafted_text (PDD
-      // Development interface, 0067) — until now this was recorded but
-      // never actually reached a redraft's prompt, so a redraft reworded
-      // the section with no idea what was wrong. This is the single
-      // strongest, most specific signal available for this exact section.
-      const reviewBlock = row.reviewComment?.trim()
-        ? `\n\nThe founder reviewed the previous draft and left this note — address it specifically, don't just reword:\n${row.reviewComment.trim()}`
-        : "";
+      // The founder's comment (0067) and the ones applied before it (0132) go last and outrank everything else.
+      const founderBlock = formatFounderBlock(row.founderInstructions, row.reviewComment);
       // Section-specific recall: the chapter-wide block above is the fallback; what bears on THIS section is what matters.
       const sectionReference =
         (await recallReference(`${context.methodology ?? "VM0042"} rules, corrections and clarifications for the PDD section "${row.sectionTitle}"`, 4)) ||
@@ -294,15 +279,15 @@ export async function draftPddChapterContent(
         : "";
       const userMessage =
         `Section: "${row.sectionTitle}"\n` +
-        `Verra's own guidance for this section:\n${guidance}\n\n` +
+        `Verra's own guidance for this section:\n${guidance || "(the template gives none - write what the instructions ask for)"}\n\n` +
         `Project facts:\n${projectFacts}` +
         formatDraftBasis(row.inputText, row.draftedText) +
         seedBlock +
         formBlock +
-        reviewBlock +
         excerptBlock +
         lessonsBlock +
-        sectionReference;
+        sectionReference +
+        founderBlock;
 
       try {
         // With the questionnaire answers in the prompt the default 15s cut sections off, and the model's own
@@ -329,16 +314,25 @@ export async function draftPddChapterContent(
             [row.statusId, row.draftedText, ctx.actor],
           );
         }
-        // Clearing review_comment once it's actually been addressed —
-        // otherwise it keeps re-injecting into every future redraft of
-        // this section indefinitely, not just the one that resolves it.
-        // New text is never approved text: an approval covered the version
-        // being replaced.
+        // An applied comment moves to the saved ones, so a later redraft can't undo it. If the founder typed or
+        // edited anything while this draft was being written, his text is left as it is for the next run. New text
+        // is never approved text: an approval covered the version being replaced.
         await query(
-          reviewBlock
-            ? `UPDATE mrv.pdd_section_status SET drafted_text = $1, status = 'drafted', updated_by = $2, review_comment = NULL, dev_approved = false WHERE status_id = $3`
-            : `UPDATE mrv.pdd_section_status SET drafted_text = $1, status = 'drafted', updated_by = $2, dev_approved = false WHERE status_id = $3`,
-          [text, ctx.actor, row.statusId],
+          `UPDATE mrv.pdd_section_status
+              SET drafted_text = $1, status = 'drafted', updated_by = $2, dev_approved = false,
+                  review_comment = CASE WHEN review_comment IS NOT DISTINCT FROM $5
+                                         AND founder_instructions IS NOT DISTINCT FROM $6 THEN NULL ELSE review_comment END,
+                  founder_instructions = CASE WHEN review_comment IS NOT DISTINCT FROM $5
+                                               AND founder_instructions IS NOT DISTINCT FROM $6 THEN $4 ELSE founder_instructions END
+            WHERE status_id = $3`,
+          [
+            text,
+            ctx.actor,
+            row.statusId,
+            keepAsInstruction(row.founderInstructions, row.reviewComment),
+            row.reviewComment,
+            row.founderInstructions,
+          ],
         );
         sections.push({ sectionIndex: row.sectionIndex, sectionTitle: row.sectionTitle, outcome: "drafted" });
         draftedThisCall++;
