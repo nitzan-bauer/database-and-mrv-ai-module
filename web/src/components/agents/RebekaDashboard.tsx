@@ -38,7 +38,9 @@ export async function RebekaDashboard({
   submitStatusAction: SubmitStatusAction;
 }) {
   const { query } = await import("@/lib/db");
-  const { listPddSectionStatus, summarizeByChapter } = await import("@/lib/pdd/sectionStatus");
+  const { listPddSectionStatus } = await import("@/lib/pdd/sectionStatus");
+  const { approvalReadiness } = await import("@/lib/pdd/approvalReadiness");
+  const { FIELDS_BY_SECTION } = await import("@/lib/pdd/formData");
   const { listSeedAnswers } = await import("@/lib/pdd/seedAnswers");
 
   const [readiness, questionnaire, seedState] = await Promise.all([
@@ -47,10 +49,7 @@ export async function RebekaDashboard({
     listSeedAnswers(query, projectId),
   ]);
 
-  const answered = questionnaire?.rows.filter((r) => r.status === "answered").length ?? 0;
-  const drafted = questionnaire?.rows.filter((r) => r.status === "drafted").length ?? 0;
-  const pct = questionnaire?.rows.length ? Math.round((answered / questionnaire.rows.length) * 100) : 0;
-  const chapterReadiness = questionnaire ? summarizeByChapter(questionnaire.rows) : [];
+  const progress = questionnaire ? approvalReadiness(questionnaire.rows, FIELDS_BY_SECTION) : null;
 
   return (
     <section>
@@ -74,18 +73,21 @@ export async function RebekaDashboard({
 
       <div className="max-w-sm rounded-xl border border-line bg-white p-4">
         <h3 className="mb-3 truncate text-[13px] font-bold text-pine-700">{seedState.projectName ?? "This project"}</h3>
-        {questionnaire && (
+        {progress && (
           <div className="flex justify-center">
             <ReadinessGauge
-              pct={pct}
-              label={`${answered}/${questionnaire.rows.length} confirmed` + (drafted ? ` · ${drafted} AI-drafted` : "")}
+              pct={progress.overall.approvedPct}
+              label={
+                `${progress.overall.approved}/${progress.overall.total} approved` +
+                (progress.overall.drafted ? ` · ${progress.overall.drafted} drafted, awaiting approval` : "")
+              }
             />
           </div>
         )}
         <div className="mt-3">
           <ChapterReadinessBars
-            chapters={chapterReadiness}
-            overall={questionnaire ? { total: questionnaire.rows.length, answered, drafted } : undefined}
+            chapters={progress?.chapters ?? []}
+            overall={progress?.overall}
           />
         </div>
       </div>

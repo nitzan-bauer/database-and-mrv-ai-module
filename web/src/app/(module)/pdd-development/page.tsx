@@ -77,6 +77,7 @@ export default async function PddDevelopmentPage({
   }
 
   const { listPddSectionStatus, computeSectionNumbers } = await import("@/lib/pdd/sectionStatus");
+  const { hasSectionCard } = await import("@/lib/pdd/approvalReadiness");
   const { extractNeedsMarkers } = await import("@/lib/pdd/injectPddTemplate");
   const { getGhgReductionRows } = await import("@/lib/pdd/ghgReductionEstimates");
   const { FIELDS_BY_SECTION, loadPddForm } = await import("@/lib/pdd/formData");
@@ -119,8 +120,7 @@ export default async function PddDevelopmentPage({
     // An appendix with no subsections still has its own tables, so its heading row gets a card too.
     return result!.rows.filter(
       (r) =>
-        (r.sectionIndex > chapterRow.sectionIndex && r.sectionIndex < end) ||
-        (r === chapterRow && Boolean(FIELDS_BY_SECTION[r.sectionIndex])),
+        r.sectionIndex >= chapterRow.sectionIndex && r.sectionIndex < end && hasSectionCard(r, FIELDS_BY_SECTION),
     );
   }
 

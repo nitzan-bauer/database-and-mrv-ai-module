@@ -1,8 +1,8 @@
 /**
  * PDD readiness gauge — the "clock" from the development plan. Pure SVG,
- * no client JS needed: this is a static read of the questionnaire's
- * current answered/total, not something a person interacts with here
- * (answering happens on the questionnaire page itself).
+ * no client JS needed: this is a static read of the sections'
+ * approved/total, not something a person interacts with here
+ * (approving happens in PDD Development).
  *
  * Bare — no card, no title of its own. Nitzan's own follow-up: the gauge
  * and the per-chapter bars are one unit, titled once with the project's
