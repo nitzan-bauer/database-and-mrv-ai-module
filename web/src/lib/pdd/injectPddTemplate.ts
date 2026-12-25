@@ -236,7 +236,10 @@ function looseTextIndex(xml: string, text: string): number {
 export interface GhgReductionRow {
   startDisplay: string;
   endDisplay: string;
+  /** After the buffer pool allocation. */
   totalTco2e: number;
+  /** The buffer pool allocation; null when it is not estimated. */
+  bufferTco2e: number | null;
   /** true when this year's figure continues the founder's last given rate rather than being one they typed in. */
   extrapolated: boolean;
   /** How the figure was reached, for the note under the table. */
@@ -288,7 +291,11 @@ function fillGhgReductionsTable(xml: string, anchorText: string, rows: GhgReduct
 
   const headerRow = allRows[0];
   const tblOpenTag = tbl.slice(0, tbl.indexOf(headerRow));
-  const grandTotal = rows.reduce((sum, r) => sum + r.totalTco2e, 0);
+  // This table is before the buffer pool allocation; the next one in the template is after it.
+  const beforeBuffer = (r: GhgReductionRow) => (r.bufferTco2e === null ? null : r.totalTco2e + r.bufferTco2e);
+  const totals = rows.map(beforeBuffer);
+  const show = (n: number | null) => (n === null ? GHG_PENDING : formatTco2e(n));
+  const grandTotal = totals.reduce<number | null>((sum, n) => (sum === null || n === null ? null : sum + n), 0);
   const dataRows = rows
     .map((r) =>
       ghgRowXml([
@@ -299,11 +306,11 @@ function fillGhgReductionsTable(xml: string, anchorText: string, rows: GhgReduct
         GHG_PENDING,
         GHG_PENDING,
         GHG_PENDING,
-        formatTco2e(r.totalTco2e),
+        show(beforeBuffer(r)),
       ]),
     )
     .join("");
-  const totalRow = ghgRowXml(["Total", "", "", "", "", "", "", rows.length ? formatTco2e(grandTotal) : ""]);
+  const totalRow = ghgRowXml(["Total", "", "", "", "", "", "", rows.length ? show(grandTotal) : ""]);
   // With no estimates one blank row stays, so the example figures never reach the document.
   const newTbl = tblOpenTag + headerRow + (dataRows || ghgRowXml(Array(8).fill(""))) + totalRow + "</w:tbl>";
 
@@ -330,7 +337,7 @@ function applyGhgTable(xml: string, ghgReductions: GhgReductionRow[] | null): st
   const note =
     "Note: these are the Project Proponent's own ex-ante estimates" +
     (bases.length ? `, for ${bases.join("; ")}` : "") +
-    ". A partial first or last vintage is pro-rated by days. " +
+    ". The totals are before the buffer pool allocation, which the next table deducts. A partial first or last vintage is pro-rated by days. " +
     (extrapolated.length ? `From ${extrapolated[0].startDisplay} the last given annual figure is continued. ` : "") +
     "Baseline, project, leakage, and net reduction/removal breakdowns are not yet separately estimated. All figures here are preliminary and will be superseded once GHG modelling is complete.";
   return insertParagraphAfterTable(out, anchor, note);

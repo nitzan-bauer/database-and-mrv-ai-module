@@ -26,11 +26,11 @@ export async function getGhgReductionRows(
   const periods = buildVintagePeriods(creditingStart, creditingEnd);
   if (!periods.length) return [];
 
-  const existing = await query<{ vintage_year: number; total_net_reductions_tco2e: string; source: string; basis: string | null }>(
-    `SELECT vintage_year, total_net_reductions_tco2e, source, basis FROM mrv.ghg_reduction_estimates WHERE project_id = $1`,
+  const existing = await query<{ vintage_year: number; total_net_reductions_tco2e: string; source: string; basis: string | null; buffer_allocation_tco2e: string | null }>(
+    `SELECT vintage_year, total_net_reductions_tco2e, source, basis, buffer_allocation_tco2e FROM mrv.ghg_reduction_estimates WHERE project_id = $1`,
     [projectId],
   );
-  const byYear = new Map(existing.map((r) => [r.vintage_year, { total: Number(r.total_net_reductions_tco2e), source: r.source, basis: r.basis }]));
+  const byYear = new Map(existing.map((r) => [r.vintage_year, { total: Number(r.total_net_reductions_tco2e), source: r.source, basis: r.basis, buffer: r.buffer_allocation_tco2e === null ? null : Number(r.buffer_allocation_tco2e) }]));
 
   const humanRows = existing.filter((r) => r.source === "human_provided");
   const lastHumanYear = humanRows.length ? Math.max(...humanRows.map((r) => r.vintage_year)) : null;
@@ -50,26 +50,29 @@ export async function getGhgReductionRows(
       total = lastHuman.total;
       extrapolated = true;
       await query(
-        `INSERT INTO mrv.ghg_reduction_estimates (project_id, vintage_year, total_net_reductions_tco2e, source, extrapolation_rule, basis)
-         VALUES ($1, $2, $3, 'extrapolated', 'repeat_last_human_provided_rate', $4)
+        `INSERT INTO mrv.ghg_reduction_estimates (project_id, vintage_year, total_net_reductions_tco2e, source, extrapolation_rule, basis, buffer_allocation_tco2e)
+         VALUES ($1, $2, $3, 'extrapolated', 'repeat_last_human_provided_rate', $4, $5)
          ON CONFLICT (project_id, vintage_year) DO UPDATE SET
            total_net_reductions_tco2e = excluded.total_net_reductions_tco2e,
            extrapolation_rule = excluded.extrapolation_rule,
            basis = excluded.basis,
+           buffer_allocation_tco2e = excluded.buffer_allocation_tco2e,
            updated_at = clock_timestamp()
          WHERE mrv.ghg_reduction_estimates.source = 'extrapolated'`,
-        [projectId, labelYear, total, lastHuman.basis],
+        [projectId, labelYear, total, lastHuman.basis, lastHuman.buffer],
       );
     } else {
       continue; // no founder-given figure exists at all yet — nothing honest to show for this year
     }
 
+    const { basis, buffer } = (known ?? lastHuman)!;
     rows.push({
       startDisplay: formatDdMmmYyyy(period.start),
       endDisplay: formatDdMmmYyyy(period.end),
       totalTco2e: proRata(total, period),
       extrapolated,
-      basis: (known ?? lastHuman)?.basis ?? null,
+      basis,
+      bufferTco2e: buffer === null ? null : proRata(buffer, period),
     });
   }
   return rows;

@@ -195,7 +195,7 @@ export function DevelopmentSectionCard({
                   <tr className="text-left text-faint">
                     <th className="pr-2 font-semibold">Vintage start</th>
                     <th className="pr-2 font-semibold">Vintage end</th>
-                    <th className="pr-2 font-semibold">Net reductions+removals (tCO2e)</th>
+                    <th className="pr-2 font-semibold">Net reductions+removals after buffer (tCO2e)</th>
                     <th className="font-semibold">Source</th>
                   </tr>
                 </thead>
