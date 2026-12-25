@@ -94,7 +94,14 @@ function paragraphsOf(value: string): string {
   return value
     .split(/\r?\n/)
     .filter((l) => l.trim())
-    .map((l) => `<w:p>${STYLE}<w:r><w:t xml:space="preserve">${escapeXml(l.trim())}</w:t></w:r></w:p>`)
+    .map((l) => {
+      // A gap marker is highlighted, as in the sections' text (injectPddTemplate.ts).
+      const runs = l.trim().split(/(\[NEEDS:[^\]]*\]?)/).filter(Boolean).map((text) => {
+        const rPr = text.startsWith("[NEEDS:") ? '<w:rPr><w:highlight w:val="yellow"/></w:rPr>' : "";
+        return `<w:r>${rPr}<w:t xml:space="preserve">${escapeXml(text)}</w:t></w:r>`;
+      });
+      return `<w:p>${STYLE}${runs.join("")}</w:p>`;
+    })
     .join("");
 }
 

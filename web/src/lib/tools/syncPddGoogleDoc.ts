@@ -6,7 +6,6 @@ import { createGoogleDocFromDocx, updateGoogleDocFromDocx } from "../google/driv
 import { ensureProjectDriveFolder } from "../google/ensureProjectFolder";
 import {
   buildPddDocxFromTemplate,
-  extractAnnexSection,
   REQUEST_TYPES,
   type CoverPageFacts,
 } from "../pdd/injectPddTemplate";
@@ -97,7 +96,7 @@ export interface SyncedPddGoogleDoc {
  * reconstructed from its extracted outline — every part of the real
  * .docx (cover page, logos, headers/footers, styles) is carried
  * through unchanged; only new paragraphs are inserted under each
- * heading and in a verified-facts annex at the end (see
+ * heading (see
  * lib/pdd/injectPddTemplate.ts for why and how).
  *
  * The database stays the source of truth: this regenerates the .docx
@@ -126,10 +125,8 @@ export async function syncPddGoogleDoc(
   const { generatePddDraft } = await import("./generatePddDraft");
   const { listPddSectionStatus } = await import("../pdd/sectionStatus");
 
-  // generatePddDraft still does the real work of gathering verified
-  // facts (farms, additionality, compliance) — reused here for its
-  // Annex A text, not for the section-outline reconstruction it also
-  // does, which the real template file itself now provides.
+  // Records the project facts behind this sync (farms, additionality,
+  // compliance). They are internal and never go into the document.
   const drafted = await generatePddDraft(ctx, { projectId: input.projectId });
   if (!drafted.ok) return fail(`syncPddGoogleDoc: ${drafted.error}`);
 
@@ -200,14 +197,11 @@ export async function syncPddGoogleDoc(
   const { loadPddForm } = await import("../pdd/formData");
   const { values: formValues } = await loadPddForm(query, input.projectId);
 
-  const annex = extractAnnexSection(drafted.data.content);
   let docxBuffer: Buffer;
   try {
     docxBuffer = await buildPddDocxFromTemplate(
       templateBuffer,
       sectionFills,
-      annex.title,
-      annex.body,
       coverPage,
       ghgReductions,
       formValues,

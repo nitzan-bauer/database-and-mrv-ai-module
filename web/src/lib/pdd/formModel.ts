@@ -202,7 +202,8 @@ const normalizeLabel = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 /**
  * Earlier drafts wrote table content as "Row label: value" lines under the empty table. Once the table holds the
- * value, that line repeats it, so it is left out of the document. Lines for still-empty fields stay.
+ * value, that line repeats it, so it is left out of the document. Lines for still-empty fields stay, and so does a
+ * line that says something is missing.
  */
 export function stripLinesCoveredByTables(text: string, fields: FormField[], values: Record<string, string>): string {
   const covered = new Set<string>();
@@ -216,7 +217,7 @@ export function stripLinesCoveredByTables(text: string, fields: FormField[], val
     .split(/\r?\n/)
     .filter((line) => {
       const label = line.match(/^\s*(?:[-•*]\s+)?\*{0,2}([^:*]{2,120}?)\*{0,2}\s*:/)?.[1];
-      return !label || !covered.has(normalizeLabel(label));
+      return !label || !covered.has(normalizeLabel(label)) || line.includes("[NEEDS:");
     })
     .join("\n");
 }

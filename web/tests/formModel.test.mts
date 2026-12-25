@@ -62,6 +62,11 @@ test("a draft's line that repeats a filled table is left out, others stay", () =
   assert.equal(kept, "- **Pipeline listing request date**: TBD\nThe project is new.\nNote: keep me");
 });
 
+test("a line that says something is missing stays, even beside a filled table", () => {
+  const draft = "Audit type: [NEEDS: audit type]";
+  assert.equal(stripLinesCoveredByTables(draft, [audits], { t1: JSON.stringify([["Validation", "VCS"]]) }), draft);
+});
+
 test("system data fills dates, the proponent, the VM0042 constants and the project scale", () => {
   const auto = autoFormValues({
     methodology: "VM0042 v2.2",

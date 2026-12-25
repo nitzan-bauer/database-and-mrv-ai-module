@@ -4,7 +4,6 @@ import fs from "node:fs";
 import type { ToolContext } from "../tools/context";
 import {
   buildPddDocxFromTemplate,
-  extractAnnexSection,
   REQUEST_TYPES,
   type CoverPageFacts,
 } from "./injectPddTemplate";
@@ -69,6 +68,7 @@ export async function buildProjectDraftDocx(ctx: ToolContext, projectId: string)
   const { generatePddDraft } = await import("../tools/generatePddDraft");
   const { listPddSectionStatus } = await import("./sectionStatus");
 
+  // Records the project facts behind this export. They are internal and never go into the document.
   const drafted = await generatePddDraft(ctx, { projectId });
   if (!drafted.ok) throw new Error(drafted.error);
 
@@ -130,12 +130,9 @@ export async function buildProjectDraftDocx(ctx: ToolContext, projectId: string)
   const { loadPddForm } = await import("./formData");
   const { values: formValues } = await loadPddForm(query, projectId);
 
-  const annex = extractAnnexSection(drafted.data.content);
   const buffer = await buildPddDocxFromTemplate(
     templateBuffer,
     sectionFills,
-    annex.title,
-    annex.body,
     coverPage,
     ghgReductions,
     formValues,

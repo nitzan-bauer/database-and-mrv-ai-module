@@ -127,9 +127,11 @@ function runsForLine(line: string, forceItalic: boolean): string {
   if (!tokens.length) tokens.push({ text: body, bold: false });
 
   const runsXml = tokens
+    // A gap marker is its own highlighted run, so it cannot be mistaken for the document's wording.
+    .flatMap((t) => t.text.split(/(\[NEEDS:[^\]]*\]?)/).map((text) => ({ text, bold: t.bold, gap: text.startsWith("[NEEDS:") })))
     .filter((t) => t.text)
     .map((t) => {
-      const rPrParts = [t.bold ? "<w:b/>" : "", italic ? "<w:i/>" : ""].filter(Boolean);
+      const rPrParts = [t.bold ? "<w:b/>" : "", italic ? "<w:i/>" : "", t.gap ? '<w:highlight w:val="yellow"/>' : ""].filter(Boolean);
       const rPr = rPrParts.length ? `<w:rPr>${rPrParts.join("")}</w:rPr>` : "";
       return `<w:r>${rPr}<w:t xml:space="preserve">${escapeXml(t.text)}</w:t></w:r>`;
     })
@@ -187,24 +189,12 @@ function withoutTableLines(
 /**
  * Pull every "[NEEDS: ...]" Rebeka's own drafting left inline (see
  * draftPddChapterContent.ts's system prompt) out of a piece of text —
- * used both to clean the submission-facing doc and, separately, to
- * list the same gaps in the Readiness Report (see
- * buildReadinessReportDocx.ts), so a real gap is never simply dropped,
- * only moved to where an AI fingerprint belongs.
+ * used to list the gaps beside the section in PDD Development. The
+ * document shows the same markers in place (see fillParagraphsXml).
  */
 export function extractNeedsMarkers(text: string | null | undefined): string[] {
   if (!text) return [];
   return [...text.matchAll(NEEDS_MARKER_RE)].map((m) => m[0].slice("[NEEDS:".length, -1).trim());
-}
-
-/** Same text with every "[NEEDS: ...]" marker removed and the surrounding whitespace tidied. */
-function stripNeedsMarkers(text: string): string {
-  return text
-    .replace(NEEDS_MARKER_RE, "")
-    .replace(/[ \t]{2,}/g, " ")
-    .replace(/ +([.,;:])/g, "$1")
-    .replace(/\n[ \t]+/g, "\n")
-    .trim();
 }
 
 /**
@@ -214,13 +204,15 @@ function stripNeedsMarkers(text: string): string {
  * document, not as one with AI fingerprints on part of it. That
  * distinction still exists and still matters — it's tracked in the PDD
  * Readiness Report instead (see buildReadinessReportDocx.ts), which is
- * the internal tracking document, not the submission itself. Same
- * reasoning for "[NEEDS: ...]" markers: real in the drafting process,
- * never meant to reach the document a VVB reads.
+ * the internal tracking document, not the submission itself.
+ *
+ * "[NEEDS: ...]" markers do stay, highlighted (Nitzan, 2026-12-25): taking
+ * them out left broken sentences and hid what is still missing. A section
+ * is ready to submit when its markers are gone because they were answered.
  */
 function fillParagraphsXml(fill: SectionFill | undefined): string {
-  if (fill?.inputText?.trim()) return paragraphsFor(stripNeedsMarkers(fill.inputText), false);
-  if (fill?.draftedText?.trim()) return paragraphsFor(stripNeedsMarkers(fill.draftedText), false);
+  if (fill?.inputText?.trim()) return paragraphsFor(fill.inputText, false);
+  if (fill?.draftedText?.trim()) return paragraphsFor(fill.draftedText, false);
   return "";
 }
 
@@ -247,6 +239,8 @@ export interface GhgReductionRow {
   totalTco2e: number;
   /** true when this year's figure continues the founder's last given rate rather than being one they typed in. */
   extrapolated: boolean;
+  /** How the figure was reached, for the note under the table. */
+  basis: string | null;
 }
 
 function formatTco2e(n: number): string {
@@ -254,11 +248,11 @@ function formatTco2e(n: number): string {
 }
 
 const GHG_COLUMN_WIDTHS = [1527, 1527, 1528, 1530, 1530, 1530, 1530, 1533];
-// Not modelled yet: the cell stays empty, and PDD Development says why.
-const GHG_PENDING = "";
+// Not modelled yet: the cell says so, like every other gap in the document.
+const GHG_PENDING = "[NEEDS: value]";
 
 function ghgCell(text: string, widthDxa: number): string {
-  return `<w:tc><w:tcPr><w:tcW w:w="${widthDxa}" w:type="dxa" /></w:tcPr><w:p><w:r><w:t xml:space="preserve">${escapeXml(text)}</w:t></w:r></w:p></w:tc>`;
+  return `<w:tc><w:tcPr><w:tcW w:w="${widthDxa}" w:type="dxa" /></w:tcPr>${runsForLine(text, false)}</w:tc>`;
 }
 
 function ghgRowXml(cells: string[]): string {
@@ -273,8 +267,8 @@ function ghgRowXml(cells: string[]): string {
  * real data nor enough rows for a 20-year crediting period, so this
  * replaces them rather than stretching them.
  *
- * Baseline/project/leakage/net-reduction/net-removal columns are left as
- * empty, per Nitzan's own instruction: this
+ * Baseline/project/leakage/net-reduction/net-removal columns carry a
+ * missing-data marker, never a number: this
  * project has exactly one real number per year so far — the founder's
  * own draft total — not a modeled breakdown, and inventing a breakdown
  * just to make a row look "complete" is exactly the fabrication this
@@ -331,11 +325,14 @@ function applyGhgTable(xml: string, ghgReductions: GhgReductionRow[] | null): st
   const anchor = "Summary of Estimated Reductions and Removals";
   const out = fillGhgReductionsTable(xml, anchor, ghgReductions ?? []);
   if (!ghgReductions?.length) return out;
-  const extrapolatedCount = ghgReductions.filter((r) => r.extrapolated).length;
-  const givenCount = ghgReductions.length - extrapolatedCount;
-  const note = extrapolatedCount
-    ? `Note: the first ${givenCount} vintage years above (through ${ghgReductions[givenCount - 1]?.endDisplay}) are the Project Proponent's own draft estimates. The remaining ${extrapolatedCount} years continue at the last given rate (${formatTco2e(ghgReductions.find((r) => r.extrapolated)?.totalTco2e ?? 0)} tCO2e/yr) as a placeholder pending a VM0042 model run. Baseline, project, leakage, and net reduction/removal breakdowns are not yet separately estimated. All figures here are preliminary and will be superseded once GHG modelling is complete.`
-    : `Note: these are the Project Proponent's own draft estimates. Baseline, project, leakage, and net reduction/removal breakdowns are not yet separately estimated. All figures here are preliminary and will be superseded once GHG modelling is complete.`;
+  const bases = [...new Set(ghgReductions.map((r) => r.basis).filter(Boolean))];
+  const extrapolated = ghgReductions.filter((r) => r.extrapolated);
+  const note =
+    "Note: these are the Project Proponent's own ex-ante estimates" +
+    (bases.length ? `, for ${bases.join("; ")}` : "") +
+    ". A partial first or last vintage is pro-rated by days. " +
+    (extrapolated.length ? `From ${extrapolated[0].startDisplay} the last given annual figure is continued. ` : "") +
+    "Baseline, project, leakage, and net reduction/removal breakdowns are not yet separately estimated. All figures here are preliminary and will be superseded once GHG modelling is complete.";
   return insertParagraphAfterTable(out, anchor, note);
 }
 
@@ -427,8 +424,6 @@ function buildMetadataTableXml(facts: CoverPageFacts): string {
 export async function buildPddDocxFromTemplate(
   templateBuffer: Buffer,
   sectionFills: Map<number, SectionFill>,
-  annexTitle: string,
-  annexBodyText: string,
   coverPage: CoverPageFacts,
   ghgReductions: GhgReductionRow[] | null = null,
   formValues: Record<string, string> = {},
@@ -437,8 +432,7 @@ export async function buildPddDocxFromTemplate(
   const docEntry = entries.find((e) => e.name === "word/document.xml");
   if (!docEntry) throw new Error("buildPddDocxFromTemplate: word/document.xml not found in the template.");
   // Tables and checkboxes are filled on the untouched template, where their positions are known.
-  const values = Object.fromEntries(Object.entries(formValues).map(([id, v]) => [id, stripNeedsMarkers(v)]));
-  const xml = applyForm(docEntry.data.toString("utf8"), values);
+  const xml = applyForm(docEntry.data.toString("utf8"), formValues);
 
   const relsEntry = entries.find((e) => e.name === "word/_rels/document.xml.rels");
   if (!relsEntry) throw new Error("buildPddDocxFromTemplate: word/_rels/document.xml.rels not found in the template.");
@@ -578,14 +572,13 @@ export async function buildPddDocxFromTemplate(
       flushPending();
       if (sectionHeadingTitle(chunk) !== null) {
         sectionIndex++;
-        pendingInject = fillParagraphsXml(withoutTableLines(sectionFills.get(sectionIndex), sectionIndex, values));
+        pendingInject = fillParagraphsXml(withoutTableLines(sectionFills.get(sectionIndex), sectionIndex, formValues));
       }
     }
 
     // The last chunk carries trailing non-paragraph XML after its own
     // </w:p> (typically a body-level <w:sectPr>...). Split that off so
-    // the pending injection — and the new Annex section — land before
-    // it, not after </w:body>.
+    // the pending injection lands before it, not after </w:body>.
     if (i === chunks.length - 1) {
       const sectPrIdx = chunk.indexOf("<w:sectPr");
       const bodyCloseIdx = chunk.indexOf("</w:body>");
@@ -596,8 +589,6 @@ export async function buildPddDocxFromTemplate(
       // emits next.
       if (level !== null || carriesSectionBreak || carriesTable || carriesCheckbox) out.push(chunk.slice(0, cut));
       flushPending();
-      const annexHeading = `<w:p><w:pPr><w:pStyle w:val="Heading1" /></w:pPr><w:r><w:t>${escapeXml(annexTitle)}</w:t></w:r></w:p>`;
-      out.push(annexHeading, paragraphsFor(annexBodyText, false));
       out.push(chunk.slice(cut));
     } else if (level !== null || carriesSectionBreak || carriesTable || carriesCheckbox) {
       out.push(chunk);
@@ -622,15 +613,4 @@ export async function buildPddDocxFromTemplate(
     .concat([{ name: "word/media/carbonature-logo.png", data: coverPage.logoPngBuffer }]);
 
   return createZip(newEntries);
-}
-
-/** Pulls the "# Annex A — ..." section out of generatePddDraft's own content string, dropping the leading '#'. */
-export function extractAnnexSection(content: string): { title: string; body: string } {
-  const idx = content.indexOf("# Annex A");
-  if (idx === -1) return { title: "Annex A — Verified Project Facts", body: content };
-  const section = content.slice(idx);
-  const firstLineEnd = section.indexOf("\n");
-  const title = section.slice(2, firstLineEnd).trim();
-  const body = section.slice(firstLineEnd + 1).trim();
-  return { title, body };
 }

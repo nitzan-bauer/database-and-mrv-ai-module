@@ -1,30 +1,6 @@
 import "server-only";
 import type { GhgReductionRow } from "./injectPddTemplate";
-
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-function formatDdMmmYyyy(d: Date): string {
-  return `${String(d.getUTCDate()).padStart(2, "0")}-${MONTHS[d.getUTCMonth()]}-${d.getUTCFullYear()}`;
-}
-
-/**
- * One row per calendar year the crediting period actually spans — the
- * first and last rows are partial years (matching Verra's own template
- * example, which shows a partial first period and a partial final one),
- * every year in between is a full Jan 1 – Dec 31 span.
- */
-function buildVintagePeriods(creditingStart: Date, creditingEnd: Date): { start: Date; end: Date }[] {
-  const periods: { start: Date; end: Date }[] = [];
-  let cursor = new Date(creditingStart);
-  while (cursor < creditingEnd) {
-    const yearEnd = new Date(Date.UTC(cursor.getUTCFullYear(), 11, 31));
-    const periodEnd = yearEnd < creditingEnd ? yearEnd : new Date(creditingEnd);
-    periods.push({ start: new Date(cursor), end: periodEnd });
-    cursor = new Date(periodEnd);
-    cursor.setUTCDate(cursor.getUTCDate() + 1);
-  }
-  return periods;
-}
+import { buildVintagePeriods, formatDdMmmYyyy, proRata } from "./vintages";
 
 /**
  * Builds the real, current-crediting-period rows for the GHG reductions
@@ -36,6 +12,10 @@ function buildVintagePeriods(creditingStart: Date, creditingEnd: Date): { start:
  * source='extrapolated' so it's visible and re-derivable, never confused
  * with a year he actually typed in. ON CONFLICT ... WHERE guards against
  * ever overwriting a human_provided row with an extrapolated one.
+ *
+ * A stored figure is always a full year (0133); the partial first and last
+ * vintages take their share by days, so the rows follow the project's
+ * crediting dates.
  */
 export async function getGhgReductionRows(
   query: <T extends Record<string, unknown> = Record<string, unknown>>(sql: string, params?: unknown[]) => Promise<T[]>,
@@ -46,15 +26,15 @@ export async function getGhgReductionRows(
   const periods = buildVintagePeriods(creditingStart, creditingEnd);
   if (!periods.length) return [];
 
-  const existing = await query<{ vintage_year: number; total_net_reductions_tco2e: string; source: string }>(
-    `SELECT vintage_year, total_net_reductions_tco2e, source FROM mrv.ghg_reduction_estimates WHERE project_id = $1`,
+  const existing = await query<{ vintage_year: number; total_net_reductions_tco2e: string; source: string; basis: string | null }>(
+    `SELECT vintage_year, total_net_reductions_tco2e, source, basis FROM mrv.ghg_reduction_estimates WHERE project_id = $1`,
     [projectId],
   );
-  const byYear = new Map(existing.map((r) => [r.vintage_year, { total: Number(r.total_net_reductions_tco2e), source: r.source }]));
+  const byYear = new Map(existing.map((r) => [r.vintage_year, { total: Number(r.total_net_reductions_tco2e), source: r.source, basis: r.basis }]));
 
   const humanRows = existing.filter((r) => r.source === "human_provided");
   const lastHumanYear = humanRows.length ? Math.max(...humanRows.map((r) => r.vintage_year)) : null;
-  const lastHumanValue = lastHumanYear !== null ? Number(byYear.get(lastHumanYear)!.total) : null;
+  const lastHuman = lastHumanYear !== null ? byYear.get(lastHumanYear)! : null;
 
   const rows: GhgReductionRow[] = [];
   for (const period of periods) {
@@ -66,18 +46,19 @@ export async function getGhgReductionRows(
     if (known) {
       total = known.total;
       extrapolated = known.source === "extrapolated";
-    } else if (lastHumanValue !== null) {
-      total = lastHumanValue;
+    } else if (lastHuman) {
+      total = lastHuman.total;
       extrapolated = true;
       await query(
-        `INSERT INTO mrv.ghg_reduction_estimates (project_id, vintage_year, total_net_reductions_tco2e, source, extrapolation_rule)
-         VALUES ($1, $2, $3, 'extrapolated', 'repeat_last_human_provided_rate')
+        `INSERT INTO mrv.ghg_reduction_estimates (project_id, vintage_year, total_net_reductions_tco2e, source, extrapolation_rule, basis)
+         VALUES ($1, $2, $3, 'extrapolated', 'repeat_last_human_provided_rate', $4)
          ON CONFLICT (project_id, vintage_year) DO UPDATE SET
            total_net_reductions_tco2e = excluded.total_net_reductions_tco2e,
            extrapolation_rule = excluded.extrapolation_rule,
+           basis = excluded.basis,
            updated_at = clock_timestamp()
          WHERE mrv.ghg_reduction_estimates.source = 'extrapolated'`,
-        [projectId, labelYear, total],
+        [projectId, labelYear, total, lastHuman.basis],
       );
     } else {
       continue; // no founder-given figure exists at all yet — nothing honest to show for this year
@@ -86,8 +67,9 @@ export async function getGhgReductionRows(
     rows.push({
       startDisplay: formatDdMmmYyyy(period.start),
       endDisplay: formatDdMmmYyyy(period.end),
-      totalTco2e: total,
+      totalTco2e: proRata(total, period),
       extrapolated,
+      basis: (known ?? lastHuman)?.basis ?? null,
     });
   }
   return rows;
