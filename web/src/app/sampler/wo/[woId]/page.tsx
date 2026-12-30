@@ -1,5 +1,5 @@
 import { getWorkOrder } from "@/lib/data";
-import { tokenState } from "@/lib/mcp/token";
+import { samplerAccess } from "@/lib/mcp/samplerAccess";
 import { fieldReminders } from "@/lib/mcp/reminders";
 import { SamplerView } from "@/components/sampler/SamplerView";
 import { IconMark } from "@/components/brand/Logo";
@@ -16,39 +16,24 @@ export default async function SamplerPage({
   searchParams,
 }: {
   params: Promise<{ woId: string }>;
-  searchParams: Promise<{ token?: string }>;
+  searchParams: Promise<{ token?: string | string[] }>;
 }) {
-  const { woId } = await params;
+  const woId = decodeURIComponent((await params).woId);
   const { token } = await searchParams;
-  const wo = await getWorkOrder(decodeURIComponent(woId));
 
-  if (!wo) return <Gate title="Work order not found" body="Check the link you were sent." />;
+  // Decided before the order is loaded, so a refused visitor learns nothing about it.
+  const access = await samplerAccess(woId, token);
+  if (access === "expired")
+    return <Gate title="This link has expired" body="Ask CarboNature to send you a new one." />;
 
-  // In fixtures mode any token opens the demo order; against the live
-  // database the hash is looked up and scoped to this work order.
-  if (!token) {
+  const wo = access === "granted" ? await getWorkOrder(woId) : null;
+  if (!wo)
     return (
       <Gate
-        title="Access token required"
-        body="Open the link exactly as it was emailed to you — it carries the token that grants access to this work order."
+        title="This link is not valid"
+        body="Open the link exactly as it was sent to you. If it still does not open, ask CarboNature for a new one."
       />
     );
-  }
-
-  if (!wo.token) {
-    return <Gate title="No token issued" body="This work order has not been sent yet." />;
-  }
-
-  const st = tokenState(wo.token);
-  if (st === "expired")
-    return (
-      <Gate
-        title="This link has expired"
-        body={`Access ended on ${wo.token.expiresAt.slice(0, 10)}. Ask CarboNature to reissue it.`}
-      />
-    );
-  if (st === "revoked")
-    return <Gate title="Access revoked" body="This link was revoked. Contact CarboNature." />;
 
   const reminders = fieldReminders(wo, 0);
 
