@@ -4,6 +4,7 @@ import { DATA_MODE } from "@/lib/env";
 import { DevelopmentChapterBlock } from "@/components/agents/DevelopmentChapterBlock";
 import { EligibilityPackPanel } from "@/components/agents/EligibilityPackPanel";
 import { ProjectSwitcher } from "@/components/agents/ProjectSwitcher";
+import { PddImagesPanel } from "@/components/agents/PddImagesPanel";
 import { PddProposalsPanel } from "@/components/agents/PddProposalsPanel";
 import type { ToolResult } from "@/lib/tools/context";
 import type { UpdatedPddSectionStatus } from "@/lib/tools/updatePddSectionStatus";
@@ -49,6 +50,56 @@ async function compileEligibilityPackAction(input: { projectId: string }): Promi
   );
 }
 
+const SIGN_IN_FOR_IMAGES = { ok: false as const, error: "Sign in to change the PDD's images." };
+
+async function addImageAction(form: FormData): Promise<ToolResult<{ imageId: string }>> {
+  "use server";
+  const { signedInActor } = await import("@/lib/signedInActor");
+  const actor = await signedInActor();
+  if (!actor) return SIGN_IN_FOR_IMAGES;
+  const file = form.get("file");
+  if (!(file instanceof File)) return { ok: false, error: "Choose an image file." };
+  const position = form.get("position");
+  const { addPddImage } = await import("@/lib/tools/pddImages");
+  return addPddImage(
+    { actor, actorKind: "human" },
+    {
+      projectId: String(form.get("projectId")),
+      statusId: String(form.get("statusId")),
+      position: position === null ? null : Number(position),
+      widthPct: Number(form.get("widthPct")),
+      caption: String(form.get("caption") ?? ""),
+      fileName: file.name,
+      data: Buffer.from(await file.arrayBuffer()),
+    },
+  );
+}
+
+async function updateImageAction(input: {
+  projectId: string;
+  imageId: string;
+  statusId: string;
+  position: number | null;
+  widthPct: number;
+  caption: string;
+}): Promise<ToolResult<{ imageId: string }>> {
+  "use server";
+  const { signedInActor } = await import("@/lib/signedInActor");
+  const actor = await signedInActor();
+  if (!actor) return SIGN_IN_FOR_IMAGES;
+  const { updatePddImage } = await import("@/lib/tools/pddImages");
+  return updatePddImage({ actor, actorKind: "human" }, input);
+}
+
+async function deleteImageAction(input: { projectId: string; imageId: string }): Promise<ToolResult<{ imageId: string }>> {
+  "use server";
+  const { signedInActor } = await import("@/lib/signedInActor");
+  const actor = await signedInActor();
+  if (!actor) return SIGN_IN_FOR_IMAGES;
+  const { deletePddImage } = await import("@/lib/tools/pddImages");
+  return deletePddImage({ actor, actorKind: "human" }, input);
+}
+
 /**
  * PDD Development (Nitzan's own spec, live this session) — the surface
  * for taking a section from Rebeka's first draft to 100% ready for
@@ -78,7 +129,7 @@ export default async function PddDevelopmentPage({
 
   const { listPddSectionStatus, computeSectionNumbers } = await import("@/lib/pdd/sectionStatus");
   const { hasSectionCard } = await import("@/lib/pdd/approvalReadiness");
-  const { extractNeedsMarkers } = await import("@/lib/pdd/injectPddTemplate");
+  const { extractNeedsMarkers, sectionParagraphs } = await import("@/lib/pdd/injectPddTemplate");
   const { getGhgReductionRows } = await import("@/lib/pdd/ghgReductionEstimates");
   const { FIELDS_BY_SECTION, loadPddForm } = await import("@/lib/pdd/formData");
   const { FORM_AGENT } = await import("@/lib/pdd/formModel");
@@ -153,6 +204,22 @@ export default async function PddDevelopmentPage({
     else if (saved.value?.trim()) formSources[id] = "rebeka";
   }
 
+  const { listPddImages } = await import("@/lib/pdd/images");
+  const images = await listPddImages(query, project.projectId, result.templateId);
+  const imageSections = result.rows.map((r) => ({
+    statusId: r.statusId,
+    label: `${sectionNumbers[r.sectionIndex]} ${r.sectionTitle}`,
+    paragraphs: sectionParagraphs(
+      {
+        inputText: r.status === "answered" ? r.inputText : null,
+        draftedText: r.status === "drafted" ? r.draftedText : null,
+        approved: r.devApproved,
+      },
+      r.sectionIndex,
+      form.values,
+    ).map((line) => line.replace(/\*\*/g, "").slice(0, 80)),
+  }));
+
   let ghgTableBySection: Record<number, Awaited<ReturnType<typeof getGhgReductionRows>>> | undefined;
   if (ghgTableSection) {
     const proj = await query<{ crediting_start: string | Date | null; crediting_end: string | Date | null }>(
@@ -199,6 +266,16 @@ export default async function PddDevelopmentPage({
         projectId={project.projectId}
         packDocUrl={project.eligibilityPackDocUrl}
         action={compileEligibilityPackAction}
+      />
+
+      <PddImagesPanel
+        key={project.projectId}
+        projectId={project.projectId}
+        images={images}
+        sections={imageSections}
+        addAction={addImageAction}
+        updateAction={updateImageAction}
+        deleteAction={deleteImageAction}
       />
 
       {l1Rows.length ? (

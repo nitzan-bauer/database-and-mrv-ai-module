@@ -197,6 +197,9 @@ export async function syncPddGoogleDoc(
   const { loadPddForm } = await import("../pdd/formData");
   const { values: formValues } = await loadPddForm(query, input.projectId);
 
+  const { loadPlacedImages } = await import("../pdd/images");
+  const images = await loadPlacedImages(query, input.projectId, template.template_id);
+
   let docxBuffer: Buffer;
   try {
     docxBuffer = await buildPddDocxFromTemplate(
@@ -205,6 +208,7 @@ export async function syncPddGoogleDoc(
       coverPage,
       ghgReductions,
       formValues,
+      images,
     );
   } catch (e) {
     return fail(`syncPddGoogleDoc: could not fill in the template — ${e instanceof Error ? e.message : e}.`);

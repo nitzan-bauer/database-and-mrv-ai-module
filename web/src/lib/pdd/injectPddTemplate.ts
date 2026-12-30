@@ -5,6 +5,7 @@ import { sectionHeadingTitle } from "./templateXml";
 import { applyForm } from "./formXml";
 import { stripLinesCoveredByTables } from "./formModel";
 import { FIELDS_BY_SECTION } from "./formData";
+import { imageExtent, inDocumentOrder, insertAfterHeading, placeImages, type PlacedImage } from "./imageXml";
 
 /**
  * Fill in the REAL Verra template file — not a document rebuilt from
@@ -163,12 +164,17 @@ function convertMarkdownTableLine(line: string): string | null {
   return cells.join(" — ");
 }
 
-/** One or more <w:p> paragraphs, one per line, run in italic when it's a placeholder. */
-function paragraphsFor(text: string, italic: boolean): string {
+/** The lines of a text that become paragraphs in the document. */
+function paragraphLines(text: string): string[] {
   return text
     .split(/\r?\n/)
     .map((line) => convertMarkdownTableLine(line))
-    .filter((line): line is string => line !== null && line.trim() !== "")
+    .filter((line): line is string => line !== null && line.trim() !== "");
+}
+
+/** One or more <w:p> paragraphs, one per line, run in italic when it's a placeholder. */
+function paragraphsFor(text: string, italic: boolean): string {
+  return paragraphLines(text)
     .map((line) => runsForLine(line, italic))
     .join("");
 }
@@ -190,7 +196,7 @@ function withoutTableLines(
  * Pull every "[NEEDS: ...]" Rebeka's own drafting left inline (see
  * draftPddChapterContent.ts's system prompt) out of a piece of text —
  * used to list the gaps beside the section in PDD Development. The
- * document shows the same markers in place (see fillParagraphsXml).
+ * document shows the same markers in place (see fillParagraphLines).
  */
 export function extractNeedsMarkers(text: string | null | undefined): string[] {
   if (!text) return [];
@@ -210,10 +216,22 @@ export function extractNeedsMarkers(text: string | null | undefined): string[] {
  * them out left broken sentences and hid what is still missing. A section
  * is ready to submit when its markers are gone because they were answered.
  */
-function fillParagraphsXml(fill: SectionFill | undefined): string {
-  if (fill?.inputText?.trim()) return paragraphsFor(fill.inputText, false);
-  if (fill?.draftedText?.trim()) return paragraphsFor(fill.draftedText, false);
-  return "";
+function fillParagraphLines(fill: SectionFill | undefined): string[] {
+  if (fill?.inputText?.trim()) return paragraphLines(fill.inputText);
+  if (fill?.draftedText?.trim()) return paragraphLines(fill.draftedText);
+  return [];
+}
+
+/**
+ * The paragraphs a section gets in the document, as plain lines. An image's position counts these, so the screen
+ * that offers "after paragraph 3" and the builder that puts it there both read them from here.
+ */
+export function sectionParagraphs(
+  fill: SectionFill | undefined,
+  sectionIndex: number,
+  formValues: Record<string, string>,
+): string[] {
+  return fillParagraphLines(withoutTableLines(fill, sectionIndex, formValues));
 }
 
 /**
@@ -390,6 +408,21 @@ function buildDrawingXml(relId: string, widthEmu: number, heightEmu: number, doc
   );
 }
 
+/** One image as a centred paragraph, with its numbered caption under it when it has one. */
+function imageXml(img: PlacedImage, relId: string, docPrId: number, figureNumber: number | null): string {
+  const { cx, cy } = imageExtent(img);
+  // The name sits in an XML attribute, where a quote would end it.
+  const drawing = buildDrawingXml(relId, cx, cy, docPrId, (img.caption || "Image").replace(/"/g, "'"));
+  const keepWithCaption = figureNumber === null ? "" : "<w:keepNext />";
+  const picture = `<w:p><w:pPr>${keepWithCaption}<w:jc w:val="center" /></w:pPr><w:r>${drawing}</w:r></w:p>`;
+  if (figureNumber === null) return picture;
+  return (
+    picture +
+    `<w:p><w:pPr><w:pStyle w:val="Caption" /><w:jc w:val="center" /></w:pPr>` +
+    `<w:r><w:t xml:space="preserve">${escapeXml(`Figure ${figureNumber}: ${img.caption}`)}</w:t></w:r></w:p>`
+  );
+}
+
 function tableCell(text: string, opts: { navy?: boolean; widthDxa: number }): string {
   const shd = opts.navy ? `<w:shd w:val="clear" w:fill="1F3864" />` : "";
   const rPr = opts.navy ? `<w:rPr><w:b/><w:color w:val="FFFFFF" /></w:rPr>` : "";
@@ -434,6 +467,7 @@ export async function buildPddDocxFromTemplate(
   coverPage: CoverPageFacts,
   ghgReductions: GhgReductionRow[] | null = null,
   formValues: Record<string, string> = {},
+  images: PlacedImage[] = [],
 ): Promise<Buffer> {
   const entries = readZip(templateBuffer);
   const docEntry = entries.find((e) => e.name === "word/document.xml");
@@ -477,6 +511,20 @@ export async function buildPddDocxFromTemplate(
   vcsLogoParagraphXml = vcsLogoParagraphXml.replace(/<w:bookmarkStart[^>]*\/>|<w:bookmarkEnd[^>]*\/>/g, "");
 
   const logoRelId = nextRelationshipId(relsXml);
+  // The images take the relationship ids after the logo's. Figures are numbered in reading order.
+  const firstImageRelNumber = Number(logoRelId.slice("rId".length)) + 1;
+  let figures = 0;
+  const placedImages = inDocumentOrder(images).map((img, i) => {
+    const relId = `rId${firstImageRelNumber + i}`;
+    return {
+      sectionIndex: img.sectionIndex,
+      position: img.position,
+      relId,
+      mediaName: `pdd-image-${i + 1}.${img.mimeType === "image/png" ? "png" : "jpeg"}`,
+      data: img.data,
+      xml: imageXml(img, relId, 9100 + i, img.caption ? ++figures : null),
+    };
+  });
   const logoDims = pngDimensions(coverPage.logoPngBuffer);
   const logoWidthEmu = 2743200; // 3 inches
   const logoHeightEmu = Math.round(logoWidthEmu * (logoDims.height / logoDims.width));
@@ -557,7 +605,7 @@ export async function buildPddDocxFromTemplate(
   };
 
   for (let i = firstHeadingIdx; i < chunks.length; i++) {
-    const chunk = chunks[i];
+    let chunk = chunks[i];
     const styleMatch = chunk.match(/<w:pStyle w:val="([^"]+)"\s*\/>/);
     const level = headingLevel(styleMatch?.[1] ?? null);
     // A mid-body <w:sectPr> is a section-break marker (Verra's template
@@ -579,7 +627,12 @@ export async function buildPddDocxFromTemplate(
       flushPending();
       if (sectionHeadingTitle(chunk) !== null) {
         sectionIndex++;
-        pendingInject = fillParagraphsXml(withoutTableLines(sectionFills.get(sectionIndex), sectionIndex, formValues));
+        const { top, body } = placeImages(
+          sectionParagraphs(sectionFills.get(sectionIndex), sectionIndex, formValues).map((line) => runsForLine(line, false)),
+          placedImages.filter((img) => img.sectionIndex === sectionIndex),
+        );
+        chunk = insertAfterHeading(chunk, top);
+        pendingInject = body;
       }
     }
 
@@ -608,7 +661,14 @@ export async function buildPddDocxFromTemplate(
   const newDocXml = applyGhgTable(stripOrphanedBookmarks(out.join("")), ghgReductions);
   const newRelsXml = relsXml.replace(
     "</Relationships>",
-    `<Relationship Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/carbonature-logo.png" Id="${logoRelId}" /></Relationships>`,
+    `<Relationship Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/carbonature-logo.png" Id="${logoRelId}" />` +
+      placedImages
+        .map(
+          (img) =>
+            `<Relationship Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${img.mediaName}" Id="${img.relId}" />`,
+        )
+        .join("") +
+      `</Relationships>`,
   );
 
   const newEntries = entries
@@ -617,7 +677,8 @@ export async function buildPddDocxFromTemplate(
       if (e.name === "word/_rels/document.xml.rels") return { name: e.name, data: Buffer.from(newRelsXml, "utf8") };
       return e;
     })
-    .concat([{ name: "word/media/carbonature-logo.png", data: coverPage.logoPngBuffer }]);
+    .concat([{ name: "word/media/carbonature-logo.png", data: coverPage.logoPngBuffer }])
+    .concat(placedImages.map((img) => ({ name: `word/media/${img.mediaName}`, data: img.data })));
 
   return createZip(newEntries);
 }

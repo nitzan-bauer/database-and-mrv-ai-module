@@ -130,12 +130,16 @@ export async function buildProjectDraftDocx(ctx: ToolContext, projectId: string)
   const { loadPddForm } = await import("./formData");
   const { values: formValues } = await loadPddForm(query, projectId);
 
+  const { loadPlacedImages } = await import("./images");
+  const images = await loadPlacedImages(query, projectId, template.template_id);
+
   const buffer = await buildPddDocxFromTemplate(
     templateBuffer,
     sectionFills,
     coverPage,
     ghgReductions,
     formValues,
+    images,
   );
 
   const safeName = project.name.replace(/[^a-z0-9]+/gi, "-").replace(/^-+|-+$/g, "");
