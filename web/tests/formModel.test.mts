@@ -8,6 +8,8 @@ import {
   parseFormAnswer,
   stripLinesCoveredByTables,
   type SavedValue,
+  isUnderDevelopmentRequest,
+  UNDER_VALIDATION_FIELD_ID,
 } from "../src/lib/pdd/formModel.ts";
 import type { FormField } from "../src/lib/pdd/formXml.ts";
 
@@ -145,4 +147,10 @@ test("the note names the basis of the stored estimates only when the table is bu
 test("a table row in the text is never taken for a repeated label line", () => {
   const text = "| Audit type: | x |\n| --- | --- |";
   assert.equal(stripLinesCoveredByTables(text, [audits], { t1: '[["Validation","VCS"]]' }), text);
+});
+
+test("a Verra project ID alone leaves the cover's request at pipeline listing (under development)", () => {
+  assert.equal(isUnderDevelopmentRequest(null, {}), true);
+  assert.equal(isUnderDevelopmentRequest("6493", {}), true);
+  assert.equal(isUnderDevelopmentRequest("6493", { [UNDER_VALIDATION_FIELD_ID]: "01-Mar-2027" }), false);
 });

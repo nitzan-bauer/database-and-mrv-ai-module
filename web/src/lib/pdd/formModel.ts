@@ -275,3 +275,15 @@ export function stripLinesCoveredByTables(text: string, fields: FormField[], val
     })
     .join("\n");
 }
+
+/** Section 1.4's "Date of listing as under validation". */
+export const UNDER_VALIDATION_FIELD_ID = "t3.r2c1";
+
+/**
+ * Whether the cover's request is still "Pipeline listing (under development)". Verra assigns the project ID while
+ * that listing is being requested, so having an ID does not end it; being listed as under validation does. What is
+ * requested after that is for a person to state.
+ */
+export function isUnderDevelopmentRequest(verraRegistryId: string | null, values: Record<string, string>): boolean {
+  return !verraRegistryId || !values[UNDER_VALIDATION_FIELD_ID]?.trim();
+}

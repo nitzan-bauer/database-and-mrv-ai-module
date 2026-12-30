@@ -10,6 +10,7 @@ import {
   REQUEST_TYPES,
   type CoverPageFacts,
 } from "../pdd/injectPddTemplate";
+import { isUnderDevelopmentRequest } from "../pdd/formModel";
 
 const LOGO_SOURCE_PATH = "docs/source/CarboNature_Logo.png";
 
@@ -34,21 +35,11 @@ function formatDdMmmYyyy(value: string | Date | null): string {
   return `${String(d).padStart(2, "0")}-${MONTHS[m - 1]}-${y}`;
 }
 
-/**
- * mrv.projects.status is CarboNature's own internal workflow state, not
- * Verra's — confirmed live as a real bug: status='registered' here means
- * "active in our own system", and was being read as if it meant
- * "registered with Verra", leaving every Request Type box unchecked even
- * though round 1 always is pipeline listing (Nitzan's own instruction).
- * The real Verra filing state is verraRegistryId: null until a project
- * has actually been submitted, so that's what this keys off now. Once a
- * project has a real verra_registry_id, this deliberately still returns
- * null rather than guessing which later category (renewal, revision,
- * reassessment) applies — that guess is exactly the kind of claim this
- * build refuses to invent, and a person must pick it themselves.
- */
-function requestTypeForStatus(verraRegistryId: string | null): number | null {
-  return verraRegistryId === null ? REQUEST_TYPES.indexOf("Pipeline listing (under development)") : null;
+// Not read from mrv.projects.status: that is CarboNature's own workflow state, not Verra's.
+function requestTypeFor(verraRegistryId: string | null, formValues: Record<string, string>): number | null {
+  return isUnderDevelopmentRequest(verraRegistryId, formValues)
+    ? REQUEST_TYPES.indexOf("Pipeline listing (under development)")
+    : null;
 }
 
 /**
@@ -162,6 +153,9 @@ export async function syncPddGoogleDoc(
     return fail(`syncPddGoogleDoc: could not read CarboNature's logo file — ${e instanceof Error ? e.message : e}.`);
   }
 
+  const { loadPddForm } = await import("../pdd/formData");
+  const { values: formValues, ghgNote } = await loadPddForm(query, input.projectId);
+
   const coverPage: CoverPageFacts = {
     projectName: project.name,
     projectIdDisplay: project.verra_registry_id ?? "Not yet assigned — pending Verra pipeline listing",
@@ -170,12 +164,9 @@ export async function syncPddGoogleDoc(
     creditingEndDisplay: formatDdMmmYyyy(project.crediting_end),
     documentCompletionDateDisplay: formatDdMmmYyyy(new Date()),
     documentVersion: "v1.0",
-    requestTypeChecked: requestTypeForStatus(project.verra_registry_id),
+    requestTypeChecked: requestTypeFor(project.verra_registry_id, formValues),
     logoPngBuffer: logoBuffer,
   };
-
-  const { loadPddForm } = await import("../pdd/formData");
-  const { values: formValues, ghgNote } = await loadPddForm(query, input.projectId);
 
   const { loadPlacedImages } = await import("../pdd/images");
   const images = await loadPlacedImages(query, input.projectId, template.template_id);

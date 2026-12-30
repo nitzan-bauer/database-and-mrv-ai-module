@@ -8,6 +8,7 @@ import {
   REQUEST_TYPES,
   type CoverPageFacts,
 } from "./injectPddTemplate";
+import { isUnderDevelopmentRequest } from "./formModel";
 
 const LOGO_SOURCE_PATH = "docs/source/CarboNature_Logo.png";
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -24,12 +25,11 @@ function formatDdMmmYyyy(value: string | Date | null): string {
   return `${String(d).padStart(2, "0")}-${MONTHS[m - 1]}-${y}`;
 }
 
-// mrv.projects.status is CarboNature's own internal workflow state, not
-// Verra's — real bug, confirmed live: this used to key off status, so
-// the Request Type box stayed unchecked even for round 1, which is
-// always pipeline listing until a real verra_registry_id exists.
-function requestTypeForStatus(verraRegistryId: string | null): number | null {
-  return verraRegistryId === null ? REQUEST_TYPES.indexOf("Pipeline listing (under development)") : null;
+// Not read from mrv.projects.status: that is CarboNature's own workflow state, not Verra's.
+function requestTypeFor(verraRegistryId: string | null, formValues: Record<string, string>): number | null {
+  return isUnderDevelopmentRequest(verraRegistryId, formValues)
+    ? REQUEST_TYPES.indexOf("Pipeline listing (under development)")
+    : null;
 }
 
 function readTemplateFileGuarded(sourcePath: string): Buffer {
@@ -92,6 +92,9 @@ export async function buildProjectDraftDocx(ctx: ToolContext, projectId: string)
 
   const logoBuffer = readTemplateFileGuarded(LOGO_SOURCE_PATH);
 
+  const { loadPddForm } = await import("./formData");
+  const { values: formValues, ghgNote } = await loadPddForm(query, projectId);
+
   const coverPage: CoverPageFacts = {
     projectName: project.name,
     projectIdDisplay: project.verra_registry_id ?? "Not yet assigned — pending Verra pipeline listing",
@@ -103,12 +106,9 @@ export async function buildProjectDraftDocx(ctx: ToolContext, projectId: string)
     creditingEndDisplay: formatDdMmmYyyy(project.crediting_end),
     documentCompletionDateDisplay: formatDdMmmYyyy(new Date()),
     documentVersion: "v1.0",
-    requestTypeChecked: requestTypeForStatus(project.verra_registry_id),
+    requestTypeChecked: requestTypeFor(project.verra_registry_id, formValues),
     logoPngBuffer: logoBuffer,
   };
-
-  const { loadPddForm } = await import("./formData");
-  const { values: formValues, ghgNote } = await loadPddForm(query, projectId);
 
   const { loadPlacedImages } = await import("./images");
   const images = await loadPlacedImages(query, projectId, template.template_id);
