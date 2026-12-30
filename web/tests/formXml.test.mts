@@ -70,3 +70,23 @@ test("every field's value reaches the document", () => {
   const ticked = (body(out).match(/<w:t>☒<\/w:t>/g) ?? []).length;
   assert.equal(ticked, CHOICE_SPECS.length);
 });
+
+test("label text on a navy cell is white in the cell itself, and text on a light cell is left alone", () => {
+  const out = applyForm(xml, { "t2.r0c1": "15. Agriculture" });
+  const table = tables(out).find((t) => textOf(t).startsWith("Sectoral scope"))!;
+  const [label, value] = table.match(/<w:tc>[\s\S]*?<\/w:tc>/g)!;
+  assert.match(label, /<w:color w:val="FFFFFF" \/>/);
+  assert.ok(!label.includes('<w:color w:val="auto"'));
+  assert.ok(value.includes("15. Agriculture") && !value.includes("FFFFFF"));
+});
+
+test("the sources table of section 3.3 has fixed columns that add up in every row", () => {
+  const widths = TABLE_SPECS.find((s) => s.n === 58)!.widths!;
+  const total = widths.reduce((a, b) => a + b, 0);
+  const table = tables(applyForm(xml, {})).find((t) => textOf(t).startsWith("Source/Sink"))!;
+  assert.ok(table.includes('<w:tblLayout w:type="fixed" />'));
+  for (const row of table.match(/<w:tr[ >][\s\S]*?<\/w:tr>/g)!) {
+    const cells = [...row.matchAll(/<w:tcW w:w="(\d+)"/g)].map((m) => Number(m[1]));
+    assert.equal(cells.reduce((a, b) => a + b, 0), total);
+  }
+});

@@ -10,7 +10,12 @@
  */
 export type FormFiller = "ai" | "person" | "system";
 
-export type TableSpec = { n: number; fill?: FormFiller } & (
+export type TableSpec = {
+  n: number;
+  fill?: FormFiller;
+  /** Column widths in twentieths of a point, where the template's own break words in the middle. */
+  widths?: number[];
+} & (
   /** label | value rows. `details` names the rows whose checkbox cell also asks for words. */
   | { kind: "pairs"; from?: number; skipRows?: number[]; details?: Record<number, string> }
   /** A single column: a heading row, then the box to write in. */
@@ -83,7 +88,7 @@ export const TABLE_SPECS: TableSpec[] = [
   { n: 55, kind: "pairs" },
   { n: 56, kind: "list", headerRows: 2, titleCell: true },
   { n: 57, kind: "matrix", labelCols: [0] },
-  { n: 58, kind: "matrix", labelCols: [0, 3], contextCols: [1] },
+  { n: 58, kind: "matrix", labelCols: [0, 3], contextCols: [1], widths: [500, 1850, 950, 850, 1200, 3301] },
   { n: 59, kind: "pairs" },
   { n: 60, kind: "list" },
   { n: 61, kind: "pairs" },

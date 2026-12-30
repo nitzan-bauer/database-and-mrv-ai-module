@@ -17,7 +17,8 @@ export type FormField = { id: string; sectionIndex: number; label: string; fill:
   | { kind: "choice"; options: string[] }
 );
 
-const STYLE = '<w:pPr><w:pStyle w:val="TableText" /></w:pPr>';
+// The indent is stated because one table style (section 3.3's) indents every paragraph that does not say otherwise.
+const STYLE = '<w:pPr><w:pStyle w:val="TableText" /><w:ind w:left="0" /></w:pPr>';
 
 function escapeXml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -240,6 +241,59 @@ export function parseRows(value: string | undefined): string[][] {
   }
 }
 
+const NAVY = "2B3957";
+// What may follow <w:color> inside a run's properties: Word requires this order.
+const AFTER_COLOR = /<w:(?:spacing|w|kern|position|sz|szCs|highlight|u|effect|bdr|shd|fitText|vertAlign|rtl|cs|em|lang|eastAsianLayout|specVanish|oMath)[ />]/;
+
+function whiteRun(run: string): string {
+  const color = '<w:color w:val="FFFFFF" />';
+  const rPr = run.match(/<w:rPr>([\s\S]*?)<\/w:rPr>/);
+  if (!rPr) return run.replace(/^<w:r(?: [^>]*)?>/, (open) => `${open}<w:rPr>${color}</w:rPr>`);
+  const props = rPr[1].replace(/<w:color [^>]*\/>/g, "");
+  const at = props.search(AFTER_COLOR);
+  const next = at === -1 ? props + color : props.slice(0, at) + color + props.slice(at);
+  return run.replace(rPr[0], () => `<w:rPr>${next}</w:rPr>`);
+}
+
+/**
+ * States the white text of the navy label cells on the text itself. The template leaves it to the table style's
+ * first-column rule, which Word follows and other viewers may not: there the labels came out black on navy.
+ */
+function whiteLabels(table: string): string {
+  const look = table.match(/<w:tblLook [^>]*>/)?.[0] ?? "";
+  const dark = /<w:tblStyle w:val="GridTable5Dark-Accent21?"/.test(table);
+  const firstRow = dark && look.includes('w:firstRow="1"');
+  const firstColumn = dark && look.includes('w:firstColumn="1"');
+  let r = -1;
+  return table.replace(/<w:tr[ >][\s\S]*?<\/w:tr>/g, (row) => {
+    r++;
+    let c = -1;
+    return row.replace(/<w:tc>[\s\S]*?<\/w:tc>/g, (cell) => {
+      c++;
+      const fill = tcPrOf(cell).match(/<w:shd [^>]*w:fill="(\w+)"/)?.[1];
+      const navy = fill && fill !== "auto" ? fill.toUpperCase() === NAVY : (firstRow && r === 0) || (firstColumn && c === 0);
+      return navy ? cell.replace(/<w:r[ >][\s\S]*?<\/w:r>/g, whiteRun) : cell;
+    });
+  });
+}
+
+/** Fixed column widths, for a table whose own leave words broken in the middle. */
+function withWidths(table: string, widths: number[]): string {
+  const grid = `<w:tblGrid>${widths.map((w) => `<w:gridCol w:w="${w}" />`).join("")}</w:tblGrid>`;
+  return table
+    .replace(/<w:tblGrid>[\s\S]*?<\/w:tblGrid>/, grid)
+    .replace(/<w:tblLook /, '<w:tblLayout w:type="fixed" /><w:tblLook ')
+    .replace(/<w:tr[ >][\s\S]*?<\/w:tr>/g, (row) => {
+      let col = 0;
+      return row.replace(/<w:tc>[\s\S]*?<\/w:tc>/g, (cell) => {
+        const span = Number(tcPrOf(cell).match(/<w:gridSpan w:val="(\d+)"/)?.[1] ?? 1);
+        const width = widths.slice(col, col + span).reduce((a, b) => a + b, 0);
+        col += span;
+        return cell.replace(/<w:tcW [^>]*>/, `<w:tcW w:w="${width}" w:type="dxa" />`);
+      });
+    });
+}
+
 function fillTable(spec: TableSpec, table: string, values: Record<string, string>): string {
   if (spec.kind === "guidance") return "";
   const rows = rowsOf(table);
@@ -280,7 +334,8 @@ function fillTable(spec: TableSpec, table: string, values: Record<string, string
   }
 
   const open = table.slice(0, table.indexOf(rows[0]));
-  return `${open}${outRows.join("")}</w:tbl>`;
+  const filled = whiteLabels(`${open}${outRows.join("")}</w:tbl>`);
+  return spec.widths ? withWidths(filled, spec.widths) : filled;
 }
 
 /** The "☐ Yes" that is plain text rather than a control, in the same paragraph as control `id`. */
