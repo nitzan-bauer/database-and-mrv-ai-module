@@ -39,7 +39,7 @@ export async function saveStructuredFieldValue(
   );
 }
 
-/** Rebeka's value: never replaces one a person saved. */
+/** Rebeka's value: never replaces one a person saved, and finding nothing to write never empties a filled cell. */
 export async function saveAgentFieldValue(
   query: QueryFn,
   input: { statusId: string; fieldKey: string; fieldValue: string | null; agent: string },
@@ -48,7 +48,7 @@ export async function saveAgentFieldValue(
     `INSERT INTO mrv.pdd_section_structured_fields (status_id, field_key, field_value, updated_by)
      VALUES ($1, $2, $3, $4)
      ON CONFLICT (status_id, field_key) DO UPDATE SET
-       field_value = excluded.field_value,
+       field_value = coalesce(excluded.field_value, mrv.pdd_section_structured_fields.field_value),
        updated_at = clock_timestamp()
      WHERE mrv.pdd_section_structured_fields.updated_by = $4`,
     [input.statusId, input.fieldKey, input.fieldValue, input.agent],
