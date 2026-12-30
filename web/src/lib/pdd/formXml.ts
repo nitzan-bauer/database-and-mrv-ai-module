@@ -184,7 +184,7 @@ export function deriveFields(xml: string): FormField[] {
   const found: Array<{ at: number; field: FormField }> = [];
 
   for (const spec of TABLE_SPECS) {
-    if (spec.kind === "guidance" || spec.kind === "skip") continue;
+    if (spec.kind === "guidance") continue;
     const [start, end] = spans[spec.n - 1];
     const rows = rowsOf(xml.slice(start, end));
     const sectionIndex = sectionAt(start);
@@ -242,7 +242,6 @@ export function parseRows(value: string | undefined): string[][] {
 
 function fillTable(spec: TableSpec, table: string, values: Record<string, string>): string {
   if (spec.kind === "guidance") return "";
-  if (spec.kind === "skip") return table;
   const rows = rowsOf(table);
   const cells = rows.map(cellsOf);
   const targets = cellTargets(spec, rows);

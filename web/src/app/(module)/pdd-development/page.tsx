@@ -129,8 +129,7 @@ export default async function PddDevelopmentPage({
 
   const { listPddSectionStatus, computeSectionNumbers } = await import("@/lib/pdd/sectionStatus");
   const { hasSectionCard } = await import("@/lib/pdd/approvalReadiness");
-  const { extractNeedsMarkers, sectionParagraphs } = await import("@/lib/pdd/injectPddTemplate");
-  const { getGhgReductionRows } = await import("@/lib/pdd/ghgReductionEstimates");
+  const { extractNeedsMarkers, sectionFillFor, sectionParagraphs } = await import("@/lib/pdd/injectPddTemplate");
   const { FIELDS_BY_SECTION, loadPddForm } = await import("@/lib/pdd/formData");
   const { FORM_AGENT } = await import("@/lib/pdd/formModel");
   const { query } = await import("@/lib/db");
@@ -182,19 +181,6 @@ export default async function PddDevelopmentPage({
     missingInputsBySection[row.sectionIndex] = extractNeedsMarkers(row.draftedText);
   }
 
-  // The one section that's a real table, not prose: "Quantification of
-  // Estimated Reductions and Removals" nested under "Estimated GHG
-  // Emission Reductions and Carbon Dioxide Removals" (not the same-named
-  // top-level chapter). Read the same way fillGhgReductionsTable reads it
-  // for the live docx, so what's shown here can never drift from the PDD.
-  const ghgTableSection = result.rows.find(
-    (r) =>
-      r.sectionLevel === 3 &&
-      r.sectionTitle === "Quantification of Estimated Reductions and Removals" &&
-      result!.rows.some(
-        (p) => p.sectionIndex === r.sectionIndex - 1 && p.sectionTitle.startsWith("Estimated GHG Emission Reductions"),
-      ),
-  );
   const form = await loadPddForm(query, project.projectId);
   // Where each cell's current content (or deliberate blank) came from.
   const formSources: Record<string, "system" | "rebeka" | "you"> = {};
@@ -210,33 +196,11 @@ export default async function PddDevelopmentPage({
     statusId: r.statusId,
     label: `${sectionNumbers[r.sectionIndex]} ${r.sectionTitle}`,
     paragraphs: sectionParagraphs(
-      {
-        inputText: r.status === "answered" ? r.inputText : null,
-        draftedText: r.status === "drafted" ? r.draftedText : null,
-        approved: r.devApproved,
-      },
+      sectionFillFor(r),
       r.sectionIndex,
       form.values,
     ).map((line) => line.replace(/\*\*/g, "").slice(0, 80)),
   }));
-
-  let ghgTableBySection: Record<number, Awaited<ReturnType<typeof getGhgReductionRows>>> | undefined;
-  if (ghgTableSection) {
-    const proj = await query<{ crediting_start: string | Date | null; crediting_end: string | Date | null }>(
-      `SELECT crediting_start, crediting_end FROM mrv.projects WHERE project_id = $1`,
-      [project.projectId],
-    );
-    const cs = proj[0]?.crediting_start;
-    const ce = proj[0]?.crediting_end;
-    if (cs && ce) {
-      const toUtcDateOnly = (v: string | Date) =>
-        v instanceof Date
-          ? new Date(Date.UTC(v.getFullYear(), v.getMonth(), v.getDate()))
-          : new Date(`${String(v).slice(0, 10)}T00:00:00Z`);
-      const rows = await getGhgReductionRows(query, project.projectId, toUtcDateOnly(cs), toUtcDateOnly(ce));
-      ghgTableBySection = { [ghgTableSection.sectionIndex]: rows };
-    }
-  }
 
   return (
     <div className="space-y-6">
@@ -289,7 +253,6 @@ export default async function PddDevelopmentPage({
             sections={chapterSections(chapter)}
             sectionNumbers={sectionNumbers}
             missingInputsBySection={missingInputsBySection}
-            ghgTableBySection={ghgTableBySection}
             formFieldsBySection={FIELDS_BY_SECTION}
             formValues={form.values}
             formSources={formSources}

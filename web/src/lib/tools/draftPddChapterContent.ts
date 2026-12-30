@@ -50,7 +50,9 @@ const DRAFTING_SYSTEM_PROMPT =
   "data for a row, write '[NEEDS: <the specific figure>]' for that row instead of a plausible one. " +
   "Verra's own guidance for this section sometimes describes its answer as a table (column headers, rows). " +
   "Never reproduce that as a markdown table — no '|' characters, no '---' separator rows, no markdown of any " +
-  "kind. Instead write each row as its own line: 'Row label: value'. One fact per line, plain text only. " +
+  "kind. Instead write each row as its own line: 'Row label: value'. One fact per line, plain text only. The one " +
+  "exception: a markdown table in the founder's own instructions or text is kept as he gave it, row by row; the " +
+  "document prints it as a real table. " +
   "Output only the section's prose — no heading, no preamble.\n\n" +
   "Instructions marked as the founder's HIGHEST AUTHORITY outrank every other source you are given. Follow them " +
   "exactly and never refer to them in the text.\n\n" +

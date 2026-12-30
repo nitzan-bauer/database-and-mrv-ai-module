@@ -7,6 +7,9 @@ import { parseRows, type FormField } from "./formXml.ts";
 /** The author recorded on a value Rebeka wrote. Any other author is a person, whose value she never replaces. */
 export const FORM_AGENT = "rebeka";
 
+/** The one field that is not a cell of the template: the list printed as the last appendix. */
+export const REFERENCES_FIELD_ID = "references";
+
 export interface SavedValue {
   value: string | null;
   by: string;
@@ -19,7 +22,54 @@ export interface FormFacts {
   creditingStartDisplay: string | null;
   creditingEndDisplay: string | null;
   org: { legalName: string; address: string; contactName: string; contactTitle: string; contactEmail: string; contactPhone: string } | null;
-  ghg: Array<{ startDisplay: string; endDisplay: string; totalTco2e: number }>;
+  ghg: Array<{ startDisplay: string; endDisplay: string; totalTco2e: number; bufferTco2e: number | null }>;
+  /** The saved value of section 4.5.2's second table (after the buffer pool allocation), which the first one follows. */
+  afterBuffer?: string | null;
+}
+
+const NOT_ESTIMATED = "Reported at verification";
+
+/**
+ * Section 4.5.2's first table, before the buffer pool allocation. It restates the second table with the buffer added
+ * back, so the two cannot disagree; without a saved second table it comes from the stored yearly estimates.
+ * Columns: start, end, baseline, project, leakage, net reductions, net removals, total.
+ */
+function beforeBufferRows(facts: FormFacts): string[][] {
+  const number = (cell: string | undefined) => {
+    const digits = cell?.replace(/[\s,]/g, "") ?? "";
+    return /^-?\d+(\.\d+)?$/.test(digits) ? Number(digits) : null;
+  };
+  const after = parseRows(facts.afterBuffer ?? undefined);
+  if (after.length) {
+    // Second table: …, leakage (4), buffer (5), net reductions (6), net removals (7), total after buffer (8). A split
+    // into reductions and removals is after the buffer there, so it cannot be restated here.
+    return after.map((row) => {
+      const [buffer, total] = [number(row[5]), number(row[8])];
+      const before = buffer === null || total === null ? NOT_ESTIMATED : tco2e(total + buffer);
+      // A total row may leave what is not summed blank.
+      const open = /^total/i.test(row[0].trim()) ? "" : NOT_ESTIMATED;
+      const split = (cell: string | undefined) => (cell ? NOT_ESTIMATED : open);
+      return [row[0], row[1] ?? "", row[2] || open, row[3] || open, row[4] || open, split(row[6]), split(row[7]), before];
+    });
+  }
+  const totals = facts.ghg.map((r) => (r.bufferTco2e === null ? null : r.totalTco2e + r.bufferTco2e));
+  const show = (n: number | null) => (n === null ? "[NEEDS: value]" : tco2e(n));
+  const open = Array<string>(5).fill(NOT_ESTIMATED);
+  const sum = totals.reduce((a, b) => (a === null || b === null ? null : a + b), 0);
+  return [...facts.ghg.map((r, i) => [r.startDisplay, r.endDisplay, ...open, show(totals[i])]), ["Total", "", "", "", "", "", "", show(sum)]];
+}
+
+/** The note under that table. `estimates` is given only when the table was built from them. */
+export function ghgTableNote(estimates: Array<{ startDisplay: string; extrapolated: boolean; basis: string | null }> | null): string {
+  const bases = [...new Set((estimates ?? []).map((r) => r.basis).filter(Boolean))];
+  const continued = estimates?.find((r) => r.extrapolated);
+  return (
+    "Note: these are the Project Proponent's own ex-ante estimates" +
+    (bases.length ? `, for ${bases.join("; ")}` : "") +
+    ". The totals are before the buffer pool allocation, which the next table deducts. A partial first or last vintage is pro-rated by days. " +
+    (continued ? `From ${continued.startDisplay} the last given annual figure is continued. ` : "") +
+    "Values not estimated separately ex ante are reported at each verification."
+  );
 }
 
 const tco2e = (n: number) => Math.round(n).toLocaleString("en-US");
@@ -61,6 +111,8 @@ export function autoFormValues(facts: FormFacts): Record<string, string> {
     set("t56.r0c0", `Methodology, module, or tool ID: ${facts.methodology}`);
     set("t66.r0c1", "Project method (VM0042 v2.2 §7): regulatory surplus, barrier analysis (VT0008 Step 2), and common-practice assessment (VT0008)");
   }
+
+  if (facts.ghg.length || facts.afterBuffer) set("t74", JSON.stringify(beforeBufferRows(facts)));
 
   if (facts.ghg.length) {
     const total = facts.ghg.reduce((sum, r) => sum + r.totalTco2e, 0);
@@ -216,6 +268,7 @@ export function stripLinesCoveredByTables(text: string, fields: FormField[], val
   return text
     .split(/\r?\n/)
     .filter((line) => {
+      if (line.trimStart().startsWith("|")) return true; // a table row, not a "label: value" line
       const label = line.match(/^\s*(?:[-•*]\s+)?\*{0,2}([^:*]{2,120}?)\*{0,2}\s*:/)?.[1];
       return !label || !covered.has(normalizeLabel(label)) || line.includes("[NEEDS:");
     })

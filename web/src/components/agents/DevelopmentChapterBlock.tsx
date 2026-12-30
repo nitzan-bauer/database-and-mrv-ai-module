@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { DevelopmentSectionCard, type GhgTableRowView } from "./DevelopmentSectionCard";
+import { DevelopmentSectionCard } from "./DevelopmentSectionCard";
 import type { PddSectionStatusRow } from "@/lib/pdd/sectionStatus";
 import type { FormSource } from "./PddFormFields";
 import { missingFields } from "@/lib/pdd/formModel";
@@ -30,7 +30,6 @@ export function DevelopmentChapterBlock({
   sections,
   sectionNumbers,
   missingInputsBySection,
-  ghgTableBySection,
   formFieldsBySection,
   formValues,
   formSources,
@@ -44,7 +43,6 @@ export function DevelopmentChapterBlock({
   sections: PddSectionStatusRow[];
   sectionNumbers?: Record<number, string>;
   missingInputsBySection: Record<number, string[]>;
-  ghgTableBySection?: Record<number, GhgTableRowView[]>;
   formFieldsBySection?: Record<number, FormField[]>;
   formValues?: Record<string, string>;
   formSources?: Record<string, FormSource>;
@@ -95,7 +93,6 @@ export function DevelopmentChapterBlock({
               reviewComment={s.reviewComment}
               founderInstructions={s.founderInstructions}
               devApproved={s.devApproved}
-              ghgTable={ghgTableBySection?.[s.sectionIndex]}
               formFields={formFieldsBySection?.[s.sectionIndex]}
               formValues={formValues}
               formSources={formSources}

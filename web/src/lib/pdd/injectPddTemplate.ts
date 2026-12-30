@@ -3,7 +3,10 @@ import { readZip } from "../ingest/zip";
 import { createZip } from "../kml/zipWriter";
 import { sectionHeadingTitle } from "./templateXml";
 import { applyForm } from "./formXml";
-import { stripLinesCoveredByTables } from "./formModel";
+import { REFERENCES_FIELD_ID, stripLinesCoveredByTables } from "./formModel";
+import { hasSectionCard } from "./approvalReadiness";
+import { tableRows, textBlocks } from "./textBlocks";
+import type { PddSectionStatusRow } from "./sectionStatus";
 import { FIELDS_BY_SECTION } from "./formData";
 import { imageExtent, inDocumentOrder, insertAfterHeading, placeImages, type PlacedImage } from "./imageXml";
 
@@ -140,41 +143,43 @@ function runsForLine(line: string, forceItalic: boolean): string {
   return `<w:p>${runsXml}</w:p>`;
 }
 
-/**
- * A model asked to fill a section Verra's own guidance describes as a
- * table sometimes reproduces that shape as a literal markdown table —
- * confirmed live, "| Deadline | Date |" / "|---|---|" rendered as plain
- * text runs, unreadable in the real document. The drafting prompt now
- * forbids this outright, but existing drafted text and any future model
- * that doesn't fully comply both need a floor: turn a pipe-delimited row
- * into a plain "label: value" line, and drop separator rows entirely.
- */
-function convertMarkdownTableLine(line: string): string | null {
-  const trimmed = line.trim();
-  if (/^\|?[\s:-]*-{2,}[\s:|-]*\|?$/.test(trimmed) && trimmed.includes("-")) return null; // |---|---| separator
-  if (!(trimmed.startsWith("|") && trimmed.endsWith("|"))) return line;
-  const cells = trimmed
-    .slice(1, -1)
-    .split("|")
-    .map((c) => c.trim())
-    .filter(Boolean);
-  if (!cells.length) return null;
-  if (cells.length === 1) return cells[0];
-  if (cells.length === 2) return `${cells[0]}: ${cells[1]}`;
-  return cells.join(" — ");
+// The template's portrait text area, in twentieths of a point.
+const TEXT_WIDTH_DXA = 9360;
+
+/** A markdown table as a Word table in the template's own table style; the first row is its header. */
+function markdownTableXml(rows: string[][]): string {
+  // Columns share the width by how much text they hold, within limits so none collapses.
+  const weights = rows[0].map((_, c) => Math.sqrt(Math.min(200, Math.max(9, ...rows.map((r) => r[c].length)))));
+  const sum = weights.reduce((a, b) => a + b, 0);
+  const widths = weights.map((w) => Math.floor((TEXT_WIDTH_DXA * w) / sum));
+  const cell = (text: string, c: number, header: boolean) => {
+    const pPr = `<w:pPr><w:pStyle w:val="${header ? "TableHeader0" : "TableText"}" /></w:pPr>`;
+    const paragraphs = text.split(/<br\s*\/?>/i).map((line) => runsForLine(header ? `**${line.replace(/\*\*/g, "").trim()}**` : line.trim(), false).replace("<w:p>", () => `<w:p>${pPr}`));
+    return `<w:tc><w:tcPr><w:tcW w:w="${widths[c]}" w:type="dxa" /></w:tcPr>${paragraphs.join("")}</w:tc>`;
+  };
+  const row = (cells: string[], r: number) =>
+    `<w:tr><w:trPr>${r === 0 ? '<w:cnfStyle w:val="100000000000" />' : ""}<w:cantSplit />${r === 0 ? "<w:tblHeader />" : ""}</w:trPr>` +
+    `${cells.map((text, c) => cell(text, c, r === 0)).join("")}</w:tr>`;
+  return (
+    `<w:tbl><w:tblPr><w:tblStyle w:val="GridTable5Dark-Accent2" /><w:tblW w:w="${TEXT_WIDTH_DXA}" w:type="dxa" />` +
+    `<w:tblLayout w:type="fixed" /><w:tblLook w:val="0620" /></w:tblPr>` +
+    `<w:tblGrid>${widths.map((w) => `<w:gridCol w:w="${w}" />`).join("")}</w:tblGrid>${rows.map(row).join("")}</w:tbl>` +
+    TABLE_SPACER
+  );
 }
 
-/** The lines of a text that become paragraphs in the document. */
-function paragraphLines(text: string): string[] {
-  return text
-    .split(/\r?\n/)
-    .map((line) => convertMarkdownTableLine(line))
-    .filter((line): line is string => line !== null && line.trim() !== "");
+/** Word joins two tables with nothing between them into one. */
+const TABLE_SPACER = "<w:p />";
+
+/** One block of a section's text (see textBlocks) as document XML. */
+function blockXml(block: string): string {
+  const rows = tableRows(block);
+  return rows ? markdownTableXml(rows) : runsForLine(block, false);
 }
 
-/** One or more <w:p> paragraphs, one per line, run in italic when it's a placeholder. */
+/** One <w:p> paragraph per line, run in italic when it's a placeholder. */
 function paragraphsFor(text: string, italic: boolean): string {
-  return paragraphLines(text)
+  return textBlocks(text)
     .map((line) => runsForLine(line, italic))
     .join("");
 }
@@ -217,9 +222,22 @@ export function extractNeedsMarkers(text: string | null | undefined): string[] {
  * is ready to submit when its markers are gone because they were answered.
  */
 function fillParagraphLines(fill: SectionFill | undefined): string[] {
-  if (fill?.inputText?.trim()) return paragraphLines(fill.inputText);
-  if (fill?.draftedText?.trim()) return paragraphLines(fill.draftedText);
+  if (fill?.inputText?.trim()) return textBlocks(fill.inputText);
+  if (fill?.draftedText?.trim()) return textBlocks(fill.draftedText);
   return [];
+}
+
+/**
+ * What a section's row puts into the document. A chapter heading has no card in PDD Development, so text stored on
+ * it (an early questionnaire answer) can be neither seen nor corrected there, and stays out of the document.
+ */
+export function sectionFillFor(row: PddSectionStatusRow): SectionFill {
+  const shown = hasSectionCard(row, FIELDS_BY_SECTION);
+  return {
+    inputText: shown && row.status === "answered" ? row.inputText : null,
+    draftedText: shown && row.status === "drafted" ? row.draftedText : null,
+    approved: row.devApproved,
+  };
 }
 
 /**
@@ -251,90 +269,6 @@ function looseTextIndex(xml: string, text: string): number {
   return m ? (m.index ?? -1) : -1;
 }
 
-export interface GhgReductionRow {
-  startDisplay: string;
-  endDisplay: string;
-  /** After the buffer pool allocation. */
-  totalTco2e: number;
-  /** The buffer pool allocation; null when it is not estimated. */
-  bufferTco2e: number | null;
-  /** true when this year's figure continues the founder's last given rate rather than being one they typed in. */
-  extrapolated: boolean;
-  /** How the figure was reached, for the note under the table. */
-  basis: string | null;
-}
-
-function formatTco2e(n: number): string {
-  return Math.round(n).toLocaleString("en-US");
-}
-
-const GHG_COLUMN_WIDTHS = [1527, 1527, 1528, 1530, 1530, 1530, 1530, 1533];
-// Not modelled yet: the cell says so, like every other gap in the document.
-const GHG_PENDING = "[NEEDS: value]";
-
-function ghgCell(text: string, widthDxa: number): string {
-  return `<w:tc><w:tcPr><w:tcW w:w="${widthDxa}" w:type="dxa" /></w:tcPr>${runsForLine(text, false)}</w:tc>`;
-}
-
-function ghgRowXml(cells: string[]): string {
-  return `<w:tr>${cells.map((c, i) => ghgCell(c, GHG_COLUMN_WIDTHS[i])).join("")}</w:tr>`;
-}
-
-/**
- * Replaces every DATA row of the Estimated GHG Emission Reductions and
- * Removals table with one row per real vintage period, keeping only the
- * table's own header row (column titles) verbatim. Verra ships this
- * table with a handful of illustrative "Example: ..." rows — neither
- * real data nor enough rows for a 20-year crediting period, so this
- * replaces them rather than stretching them.
- *
- * Baseline/project/leakage/net-reduction/net-removal columns carry a
- * missing-data marker, never a number: this
- * project has exactly one real number per year so far — the founder's
- * own draft total — not a modeled breakdown, and inventing a breakdown
- * just to make a row look "complete" is exactly the fabrication this
- * build refuses to do (the same mistake already found and fixed once
- * this project, in the GHG numbers a drafting pass invented outright).
- */
-function fillGhgReductionsTable(xml: string, anchorText: string, rows: GhgReductionRow[]): string {
-  const anchorIdx = looseTextIndex(xml, anchorText);
-  if (anchorIdx === -1) return xml;
-  const tblStart = xml.indexOf("<w:tbl>", anchorIdx);
-  if (tblStart === -1) return xml;
-  const tblEnd = xml.indexOf("</w:tbl>", tblStart) + "</w:tbl>".length;
-  const tbl = xml.slice(tblStart, tblEnd);
-
-  const allRows = tbl.match(/<w:tr[ >][\s\S]*?<\/w:tr>/g);
-  if (!allRows || allRows.length < 2) return xml; // not the shape this was built against — leave untouched rather than guess
-
-  const headerRow = allRows[0];
-  const tblOpenTag = tbl.slice(0, tbl.indexOf(headerRow));
-  // This table is before the buffer pool allocation; the next one in the template is after it.
-  const beforeBuffer = (r: GhgReductionRow) => (r.bufferTco2e === null ? null : r.totalTco2e + r.bufferTco2e);
-  const totals = rows.map(beforeBuffer);
-  const show = (n: number | null) => (n === null ? GHG_PENDING : formatTco2e(n));
-  const grandTotal = totals.reduce<number | null>((sum, n) => (sum === null || n === null ? null : sum + n), 0);
-  const dataRows = rows
-    .map((r) =>
-      ghgRowXml([
-        r.startDisplay,
-        r.endDisplay,
-        GHG_PENDING,
-        GHG_PENDING,
-        GHG_PENDING,
-        GHG_PENDING,
-        GHG_PENDING,
-        show(beforeBuffer(r)),
-      ]),
-    )
-    .join("");
-  const totalRow = ghgRowXml(["Total", "", "", "", "", "", "", rows.length ? show(grandTotal) : ""]);
-  // With no estimates one blank row stays, so the example figures never reach the document.
-  const newTbl = tblOpenTag + headerRow + (dataRows || ghgRowXml(Array(8).fill(""))) + totalRow + "</w:tbl>";
-
-  return xml.slice(0, tblStart) + newTbl + xml.slice(tblEnd);
-}
-
 /** Adds one plain paragraph right after a table — pure addition, never a rewrite of what Verra already has there. */
 function insertParagraphAfterTable(xml: string, anchorText: string, paragraphText: string): string {
   const anchorIdx = looseTextIndex(xml, anchorText);
@@ -343,22 +277,6 @@ function insertParagraphAfterTable(xml: string, anchorText: string, paragraphTex
   if (tblStart === -1) return xml;
   const tblEnd = xml.indexOf("</w:tbl>", tblStart) + "</w:tbl>".length;
   return xml.slice(0, tblEnd) + runsForLine(paragraphText, true) + xml.slice(tblEnd);
-}
-
-/** The GHG estimates table and the note under it — built from the estimates, not from the form. */
-function applyGhgTable(xml: string, ghgReductions: GhgReductionRow[] | null): string {
-  const anchor = "Summary of Estimated Reductions and Removals";
-  const out = fillGhgReductionsTable(xml, anchor, ghgReductions ?? []);
-  if (!ghgReductions?.length) return out;
-  const bases = [...new Set(ghgReductions.map((r) => r.basis).filter(Boolean))];
-  const extrapolated = ghgReductions.filter((r) => r.extrapolated);
-  const note =
-    "Note: these are the Project Proponent's own ex-ante estimates" +
-    (bases.length ? `, for ${bases.join("; ")}` : "") +
-    ". The totals are before the buffer pool allocation, which the next table deducts. A partial first or last vintage is pro-rated by days. " +
-    (extrapolated.length ? `From ${extrapolated[0].startDisplay} the last given annual figure is continued. ` : "") +
-    "Baseline, project, leakage, and net reduction/removal breakdowns are not yet separately estimated. All figures here are preliminary and will be superseded once GHG modelling is complete.";
-  return insertParagraphAfterTable(out, anchor, note);
 }
 
 /**
@@ -461,11 +379,26 @@ function buildMetadataTableXml(facts: CoverPageFacts): string {
   );
 }
 
+/** A paragraph in which the template only tells the author what to do. A question stays: its answer follows it. */
+function isInstruction(chunk: string): boolean {
+  const paragraph = chunk.slice(0, chunk.indexOf("</w:p>"));
+  const text = [...paragraph.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g)].map((m) => m[1]).join("");
+  // Mostly its own style; some are ordinary paragraphs set in italics.
+  const styled = /<w:pStyle w:val="Instruction"\s*\/>/.test(paragraph) || /<w:r[ >](?:(?!<\/w:r>)[\s\S])*<w:i \/>/.test(paragraph);
+  return styled && !paragraph.includes("<w14:checkbox>") && !/\?\s*$/.test(text);
+}
+
+/** A new appendix heading that looks like the template's own. */
+function appendixHeading(templateHeading: string, title: string): string {
+  const pPr = templateHeading.match(/<w:pPr>[\s\S]*?<\/w:pPr>/)?.[0] ?? "";
+  return `<w:p>${pPr}<w:r><w:t xml:space="preserve">${escapeXml(title)}</w:t></w:r></w:p>`;
+}
+
 export async function buildPddDocxFromTemplate(
   templateBuffer: Buffer,
   sectionFills: Map<number, SectionFill>,
   coverPage: CoverPageFacts,
-  ghgReductions: GhgReductionRow[] | null = null,
+  ghgNote: string | null = null,
   formValues: Record<string, string> = {},
   images: PlacedImage[] = [],
 ): Promise<Buffer> {
@@ -473,7 +406,8 @@ export async function buildPddDocxFromTemplate(
   const docEntry = entries.find((e) => e.name === "word/document.xml");
   if (!docEntry) throw new Error("buildPddDocxFromTemplate: word/document.xml not found in the template.");
   // Tables and checkboxes are filled on the untouched template, where their positions are known.
-  const xml = applyForm(docEntry.data.toString("utf8"), formValues);
+  // Some of its tables float, so text placed next to them would wrap into the margin: they become ordinary ones.
+  const xml = applyForm(docEntry.data.toString("utf8"), formValues).replace(/<w:tblpPr [^>]*\/>/g, "");
 
   const relsEntry = entries.find((e) => e.name === "word/_rels/document.xml.rels");
   if (!relsEntry) throw new Error("buildPddDocxFromTemplate: word/_rels/document.xml.rels not found in the template.");
@@ -551,6 +485,7 @@ export async function buildPddDocxFromTemplate(
   // before the real pass decides anything; a table cannot straddle a
   // heading, so each span is self-contained.
   const forceKeepTableSpan = new Array<boolean>(chunks.length).fill(false);
+  const opensTable = new Array<boolean>(chunks.length).fill(false);
   {
     let depth = 0;
     let spanStart = -1;
@@ -558,7 +493,10 @@ export async function buildPddDocxFromTemplate(
       const chunk = chunks[i];
       const tblOpens = (chunk.match(/<w:tbl>/g) ?? []).length;
       const tblCloses = (chunk.match(/<\/w:tbl>/g) ?? []).length;
-      if (depth === 0 && tblOpens > tblCloses) spanStart = i;
+      if (depth === 0 && tblOpens > tblCloses) {
+        spanStart = i;
+        opensTable[i] = true;
+      }
       depth = Math.max(0, depth + tblOpens - tblCloses);
       if (depth === 0 && spanStart !== -1) {
         for (let j = spanStart; j <= i; j++) forceKeepTableSpan[j] = true;
@@ -596,9 +534,13 @@ export async function buildPddDocxFromTemplate(
   let sectionIndex = -1;
   const out: string[] = [chunks[0], coverPageXml];
   let pendingInject: string | null = null;
+  // The template's spare "Appendix X" is only there to be copied: with nothing in it, it is left out whole.
+  let spareAppendixHeading: string | null = null;
+  let omitSection = false;
 
   const flushPending = () => {
     if (pendingInject) {
+      if (pendingInject.startsWith("<w:tbl>") && out[out.length - 1].endsWith("</w:tbl>")) out.push(TABLE_SPACER);
       out.push(pendingInject);
       pendingInject = null;
     }
@@ -613,9 +555,7 @@ export async function buildPddDocxFromTemplate(
     // document's section count from its own header/footer references,
     // which OOXML validators (Google Drive's docx importer, confirmed
     // live) reject outright. Keep the whole paragraph even though it is
-    // not a heading; the section break matters, the handful of guidance
-    // sentences that occasionally ride along with it are a rare, minor
-    // trade-off against corrupting the file.
+    // not a heading; only an instruction's own words come out of it below.
     const carriesSectionBreak = /<w:sectPr[ >]/.test(chunk);
     const carriesTable = forceKeepTableSpan[i];
     const carriesCheckbox = forceKeepCheckboxParagraph[i];
@@ -628,13 +568,26 @@ export async function buildPddDocxFromTemplate(
       if (sectionHeadingTitle(chunk) !== null) {
         sectionIndex++;
         const { top, body } = placeImages(
-          sectionParagraphs(sectionFills.get(sectionIndex), sectionIndex, formValues).map((line) => runsForLine(line, false)),
+          sectionParagraphs(sectionFills.get(sectionIndex), sectionIndex, formValues).map(blockXml),
           placedImages.filter((img) => img.sectionIndex === sectionIndex),
         );
+        if (sectionHeadingTitle(chunk)!.startsWith("Appendix X:")) {
+          spareAppendixHeading = chunk;
+          omitSection = !top && !body;
+        }
         chunk = insertAfterHeading(chunk, top);
         pendingInject = body;
       }
     }
+
+    // An instruction that carries a section break leaves only the break.
+    if (carriesSectionBreak && !carriesTable && isInstruction(chunk)) chunk = chunk.replace(/<w:r[ >][\s\S]*?<\/w:r>/g, "");
+    // The paragraph right before a table shares its chunk. When it is the template's instruction, only the table stays.
+    if (opensTable[i] && !carriesSectionBreak && isInstruction(chunk)) {
+      chunk = chunk.slice(chunk.indexOf("</w:p>") + "</w:p>".length);
+      if (out[out.length - 1].endsWith("</w:tbl>")) out.push(TABLE_SPACER);
+    }
+    const keep = !omitSection && (level !== null || carriesSectionBreak || carriesTable || carriesCheckbox);
 
     // The last chunk carries trailing non-paragraph XML after its own
     // </w:p> (typically a body-level <w:sectPr>...). Split that off so
@@ -647,10 +600,16 @@ export async function buildPddDocxFromTemplate(
       // dropped unless it carries a section break or sits inside a table
       // that must stay whole — its replacement is whatever flushPending()
       // emits next.
-      if (level !== null || carriesSectionBreak || carriesTable || carriesCheckbox) out.push(chunk.slice(0, cut));
+      if (keep) out.push(chunk.slice(0, cut));
       flushPending();
+      if (formValues[REFERENCES_FIELD_ID]?.trim() && spareAppendixHeading) {
+        out.push(
+          appendixHeading(spareAppendixHeading, `Appendix ${omitSection ? 3 : 4}: References`),
+          textBlocks(formValues[REFERENCES_FIELD_ID]).map(blockXml).join(""),
+        );
+      }
       out.push(chunk.slice(cut));
-    } else if (level !== null || carriesSectionBreak || carriesTable || carriesCheckbox) {
+    } else if (keep) {
       out.push(chunk);
     }
     // else: a guidance/table chunk belonging to the current section —
@@ -658,7 +617,8 @@ export async function buildPddDocxFromTemplate(
     // and lands when the next heading triggers flushPending().
   }
 
-  const newDocXml = applyGhgTable(stripOrphanedBookmarks(out.join("")), ghgReductions);
+  const docXml = stripOrphanedBookmarks(out.join(""));
+  const newDocXml = ghgNote ? insertParagraphAfterTable(docXml, "Summary of Estimated Reductions and Removals", ghgNote) : docXml;
   const newRelsXml = relsXml.replace(
     "</Relationships>",
     `<Relationship Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/carbonature-logo.png" Id="${logoRelId}" />` +

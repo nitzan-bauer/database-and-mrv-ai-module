@@ -20,14 +20,6 @@ type UpdateAction = (input: {
   structuredField?: { fieldKey: string; fieldValue: string | null };
 }) => Promise<ToolResult<UpdatedPddSectionStatus>>;
 
-/** One real row of the Estimated GHG Emission Reductions and Removals table — same shape getGhgReductionRows returns. */
-export interface GhgTableRowView {
-  startDisplay: string;
-  endDisplay: string;
-  totalTco2e: number;
-  extrapolated: boolean;
-}
-
 /**
  * One section's review card — Nitzan's own 4-window spec: Rebeka's
  * answer + what she's still missing on top, Nitzan's comments and his
@@ -51,7 +43,6 @@ export function DevelopmentSectionCard({
   reviewComment: initialReviewComment,
   founderInstructions: initialInstructions,
   devApproved: initialDevApproved,
-  ghgTable,
   formFields,
   formValues: initialFormValues,
   formSources: initialFormSources,
@@ -71,15 +62,6 @@ export function DevelopmentSectionCard({
   reviewComment: string | null;
   founderInstructions: string | null;
   devApproved: boolean;
-  /**
-   * Real rows from mrv.ghg_reduction_estimates (same source and same
-   * shape the actual docx table is built from) — when set, Rebeka's
-   * answer renders as a real table instead of drafted_text prose. This
-   * table is never something Rebeka wrote: it's read the same way
-   * fillGhgReductionsTable reads it for the live document, so what's
-   * shown here and what ends up in the PDD can never drift apart.
-   */
-  ghgTable?: GhgTableRowView[];
   /** This section's Word table cells and checkboxes, what the document currently gets in them, and from whom. */
   formFields?: FormField[];
   formValues?: Record<string, string>;
@@ -183,43 +165,14 @@ export function DevelopmentSectionCard({
       {guidance && <p className="mb-2 whitespace-pre-wrap text-[11.5px] italic text-muted">{guidance}</p>}
 
       <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-        {/* Row 1, Window A — Rebeka's answer (or the real table, for table-shaped sections) */}
+        {/* Row 1, Window A — Rebeka's answer */}
         <div className="rounded-md border border-line bg-cream/40 p-2">
           <p className="mb-1 text-[10.5px] font-semibold uppercase tracking-wide text-faint">
-            Rebeka&apos;s answer{ghgTable && " — real data, not written by Rebeka"}
+            Rebeka&apos;s answer
           </p>
-          {ghgTable ? (
-            <div className="max-h-56 overflow-auto">
-              <table className="w-full text-[11px]">
-                <thead>
-                  <tr className="text-left text-faint">
-                    <th className="pr-2 font-semibold">Vintage start</th>
-                    <th className="pr-2 font-semibold">Vintage end</th>
-                    <th className="pr-2 font-semibold">Net reductions+removals after buffer (tCO2e)</th>
-                    <th className="font-semibold">Source</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {ghgTable.map((r, i) => (
-                    <tr key={i} className="border-t border-line">
-                      <td className="py-0.5 pr-2 text-pine-700">{r.startDisplay}</td>
-                      <td className="py-0.5 pr-2 text-pine-700">{r.endDisplay}</td>
-                      <td className="py-0.5 pr-2 font-mono text-pine-700">{Math.round(r.totalTco2e).toLocaleString("en-US")}</td>
-                      <td className="py-0.5 text-faint">{r.extrapolated ? "extrapolated" : "founder-given"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <p className="mt-1 text-[10.5px] italic text-faint">
-                Baseline/project/leakage/net-reduction/net-removal breakdown per year needs a real VM0042 model
-                run — not shown until then, never estimated.
-              </p>
-            </div>
-          ) : (
-            <div className="max-h-56 overflow-y-auto whitespace-pre-wrap text-[12px] text-pine-700">
-              {draftedText?.trim() || <span className="italic text-faint">Not drafted yet.</span>}
-            </div>
-          )}
+          <div className="max-h-56 overflow-y-auto whitespace-pre-wrap text-[12px] text-pine-700">
+            {draftedText?.trim() || <span className="italic text-faint">Not drafted yet.</span>}
+          </div>
         </div>
 
         {/* Row 1, Window B — missing inputs */}

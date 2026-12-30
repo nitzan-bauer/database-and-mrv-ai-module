@@ -6,10 +6,10 @@ import { createGoogleDocFromDocx, updateGoogleDocFromDocx } from "../google/driv
 import { ensureProjectDriveFolder } from "../google/ensureProjectFolder";
 import {
   buildPddDocxFromTemplate,
+  sectionFillFor,
   REQUEST_TYPES,
   type CoverPageFacts,
 } from "../pdd/injectPddTemplate";
-import { getGhgReductionRows } from "../pdd/ghgReductionEstimates";
 
 const LOGO_SOURCE_PATH = "docs/source/CarboNature_Logo.png";
 
@@ -32,13 +32,6 @@ function formatDdMmmYyyy(value: string | Date | null): string {
   }
   const [y, m, d] = value.slice(0, 10).split("-").map(Number);
   return `${String(d).padStart(2, "0")}-${MONTHS[m - 1]}-${y}`;
-}
-
-/** Normalizes either shape node-postgres can hand back for a `date` column into a UTC-midnight Date, for period math. */
-function toUtcDateOnly(value: string | Date): Date {
-  if (value instanceof Date) return new Date(Date.UTC(value.getFullYear(), value.getMonth(), value.getDate()));
-  const [y, m, d] = value.slice(0, 10).split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d));
 }
 
 /**
@@ -144,16 +137,7 @@ export async function syncPddGoogleDoc(
   }
 
   const questionnaire = await listPddSectionStatus(query, input.projectId);
-  const sectionFills = new Map<number, { inputText: string | null; draftedText: string | null; approved: boolean }>(
-    (questionnaire?.rows ?? []).map((r) => [
-      r.sectionIndex,
-      {
-        inputText: r.status === "answered" ? r.inputText : null,
-        draftedText: r.status === "drafted" ? r.draftedText : null,
-        approved: r.devApproved,
-      },
-    ]),
-  );
+  const sectionFills = new Map((questionnaire?.rows ?? []).map((r) => [r.sectionIndex, sectionFillFor(r)]));
 
   const projects = await query<{
     name: string;
@@ -190,12 +174,8 @@ export async function syncPddGoogleDoc(
     logoPngBuffer: logoBuffer,
   };
 
-  const ghgReductions = project.crediting_start && project.crediting_end
-    ? await getGhgReductionRows(query, input.projectId, toUtcDateOnly(project.crediting_start), toUtcDateOnly(project.crediting_end))
-    : null;
-
   const { loadPddForm } = await import("../pdd/formData");
-  const { values: formValues } = await loadPddForm(query, input.projectId);
+  const { values: formValues, ghgNote } = await loadPddForm(query, input.projectId);
 
   const { loadPlacedImages } = await import("../pdd/images");
   const images = await loadPlacedImages(query, input.projectId, template.template_id);
@@ -206,7 +186,7 @@ export async function syncPddGoogleDoc(
       templateBuffer,
       sectionFills,
       coverPage,
-      ghgReductions,
+      ghgNote,
       formValues,
       images,
     );

@@ -21,8 +21,6 @@ export type TableSpec = { n: number; fill?: FormFiller } & (
   | { kind: "matrix"; labelCols: number[]; contextCols?: number[] }
   /** Verra's guidance to the author — deleted from the document. */
   | { kind: "guidance" }
-  /** Filled elsewhere (the GHG estimates table). */
-  | { kind: "skip" }
 );
 
 export const TEMPLATE_TABLE_COUNT = 79;
@@ -101,7 +99,7 @@ export const TABLE_SPECS: TableSpec[] = [
   { n: 71, kind: "list", fill: "system" },
   { n: 72, kind: "guidance" },
   { n: 73, kind: "pairs" },
-  { n: 74, kind: "skip" },
+  { n: 74, kind: "list", fill: "system" },
   { n: 75, kind: "list", fill: "system" },
   { n: 76, kind: "list" },
   { n: 77, kind: "pairs" },

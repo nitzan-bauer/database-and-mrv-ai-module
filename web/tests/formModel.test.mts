@@ -4,6 +4,7 @@ import {
   autoFormValues,
   effectiveValues,
   fieldsNeedingFill,
+  ghgTableNote,
   parseFormAnswer,
   stripLinesCoveredByTables,
   type SavedValue,
@@ -92,4 +93,47 @@ test("punctuation left behind by a removed note is not a value", () => {
   assert.equal(parseFormAnswer('{"a": "A register is planned. [NEEDS: date]."}', [field])[0].value, "A register is planned.");
   const saved = new Map([["a", { value: ".", by: "rebeka", at: "2026-11-30" }]]);
   assert.deepEqual(effectiveValues([field], saved, {}), {});
+});
+
+const noFacts = { methodology: null, projectStartDisplay: null, creditingStartDisplay: null, creditingEndDisplay: null, org: null };
+const later = "Reported at verification";
+
+test("the first 4.5.2 table restates the second one with the buffer added back", () => {
+  const afterBuffer = JSON.stringify([
+    ["11-Nov-2026", "31-Dec-2026", later, later, "0", "0", later, later, "0"],
+    ["01-Jan-2027", "31-Dec-2027", later, later, "0", "5,098", later, later, "19,180"],
+    ["01-Jan-2028", "31-Dec-2028", "", "", "", "", "", "", "n/a"],
+    ["Total", "", "", "", "0", "5,098", "", "", "19,180"],
+  ]);
+  const ghg = [{ startDisplay: "01-Jan-2027", endDisplay: "31-Dec-2027", totalTco2e: 1, bufferTco2e: 1 }];
+  assert.deepEqual(JSON.parse(autoFormValues({ ...noFacts, ghg, afterBuffer }).t74), [
+    ["11-Nov-2026", "31-Dec-2026", later, later, "0", later, later, "0"],
+    ["01-Jan-2027", "31-Dec-2027", later, later, "0", later, later, "24,278"],
+    ["01-Jan-2028", "31-Dec-2028", later, later, later, later, later, later],
+    ["Total", "", "", "", "0", "", "", "24,278"],
+  ]);
+});
+
+test("without a saved second table the first one comes from the stored estimates", () => {
+  const ghg = [
+    { startDisplay: "01-Jan-2027", endDisplay: "31-Dec-2027", totalTco2e: 5298, bufferTco2e: 1408 },
+    { startDisplay: "01-Jan-2028", endDisplay: "31-Dec-2028", totalTco2e: 5298, bufferTco2e: 1408 },
+  ];
+  const rows = JSON.parse(autoFormValues({ ...noFacts, ghg }).t74);
+  assert.deepEqual(rows[0], ["01-Jan-2027", "31-Dec-2027", later, later, later, later, later, "6,706"]);
+  assert.deepEqual(rows[2], ["Total", "", "", "", "", "", "", "13,412"]);
+  const unknown = JSON.parse(autoFormValues({ ...noFacts, ghg: [{ ...ghg[0], bufferTco2e: null }] }).t74);
+  assert.equal(unknown[0][7], "[NEEDS: value]");
+  assert.equal(autoFormValues({ ...noFacts, ghg: [] }).t74, undefined);
+});
+
+test("the note names the basis of the stored estimates only when the table is built from them", () => {
+  const estimate = { startDisplay: "01-Jan-2028", extrapolated: true, basis: "1,823 ha" };
+  assert.match(ghgTableNote([estimate]), /for 1,823 ha\. .*From 01-Jan-2028 the last given annual figure is continued/);
+  assert.doesNotMatch(ghgTableNote(null), /ha|continued/);
+});
+
+test("a table row in the text is never taken for a repeated label line", () => {
+  const text = "| Audit type: | x |\n| --- | --- |";
+  assert.equal(stripLinesCoveredByTables(text, [audits], { t1: '[["Validation","VCS"]]' }), text);
 });

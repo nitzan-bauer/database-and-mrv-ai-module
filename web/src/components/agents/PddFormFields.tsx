@@ -119,7 +119,7 @@ function Field({
         ) : (
           <textarea
             value={draft}
-            rows={draft.length > 90 ? 3 : 1}
+            rows={Math.min(14, Math.max(draft.length > 90 ? 3 : 1, draft.split("\n").length))}
             placeholder={field.hint?.slice(0, 200)}
             onChange={(e) => setDraft(e.target.value)}
             onBlur={() => void save(draft)}

@@ -1,6 +1,18 @@
 import "server-only";
-import type { GhgReductionRow } from "./injectPddTemplate";
 import { buildVintagePeriods, formatDdMmmYyyy, proRata } from "./vintages";
+
+export interface GhgReductionRow {
+  startDisplay: string;
+  endDisplay: string;
+  /** After the buffer pool allocation. */
+  totalTco2e: number;
+  /** The buffer pool allocation; null when it is not estimated. */
+  bufferTco2e: number | null;
+  /** true when this year's figure continues the founder's last given rate rather than being one they typed in. */
+  extrapolated: boolean;
+  /** How the figure was reached, for the note under the table. */
+  basis: string | null;
+}
 
 /**
  * Builds the real, current-crediting-period rows for the GHG reductions

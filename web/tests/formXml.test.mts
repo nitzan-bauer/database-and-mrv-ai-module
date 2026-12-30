@@ -40,10 +40,7 @@ test("every table has a spec, and every checkbox belongs to a question", () => {
 test("with no values, guidance tables are gone and no instruction is left in a fill cell", () => {
   const out = applyForm(xml, {});
   assert.equal(templateTables(out).length, TEMPLATE_TABLE_COUNT - TABLE_SPECS.filter((s) => s.kind === "guidance").length);
-  const all = tables(out)
-    .filter((t) => !t.includes("Estimated baseline emissions")) // the GHG table is filled by its own step
-    .map(textOf)
-    .join("\n");
+  const all = tables(out).map(textOf).join("\n");
   for (const placeholder of ["DD-MMM-YYYY", "Choose an item", "State the", "Describe the", "Guidance on", "Add rows as needed"]) {
     assert.ok(!all.includes(placeholder), `"${placeholder}" is still in a table`);
   }

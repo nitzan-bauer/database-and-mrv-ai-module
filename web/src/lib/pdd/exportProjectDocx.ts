@@ -4,10 +4,10 @@ import fs from "node:fs";
 import type { ToolContext } from "../tools/context";
 import {
   buildPddDocxFromTemplate,
+  sectionFillFor,
   REQUEST_TYPES,
   type CoverPageFacts,
 } from "./injectPddTemplate";
-import { getGhgReductionRows } from "./ghgReductionEstimates";
 
 const LOGO_SOURCE_PATH = "docs/source/CarboNature_Logo.png";
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -22,13 +22,6 @@ function formatDdMmmYyyy(value: string | Date | null): string {
   }
   const [y, m, d] = value.slice(0, 10).split("-").map(Number);
   return `${String(d).padStart(2, "0")}-${MONTHS[m - 1]}-${y}`;
-}
-
-/** Normalizes either shape node-postgres can hand back for a `date` column into a UTC-midnight Date, for period math. */
-function toUtcDateOnly(value: string | Date): Date {
-  if (value instanceof Date) return new Date(Date.UTC(value.getFullYear(), value.getMonth(), value.getDate()));
-  const [y, m, d] = value.slice(0, 10).split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d));
 }
 
 // mrv.projects.status is CarboNature's own internal workflow state, not
@@ -81,16 +74,7 @@ export async function buildProjectDraftDocx(ctx: ToolContext, projectId: string)
   const templateBuffer = readTemplateFileGuarded(template.source_path);
 
   const questionnaire = await listPddSectionStatus(query, projectId);
-  const sectionFills = new Map<number, { inputText: string | null; draftedText: string | null; approved: boolean }>(
-    (questionnaire?.rows ?? []).map((r) => [
-      r.sectionIndex,
-      {
-        inputText: r.status === "answered" ? r.inputText : null,
-        draftedText: r.status === "drafted" ? r.draftedText : null,
-        approved: r.devApproved,
-      },
-    ]),
-  );
+  const sectionFills = new Map((questionnaire?.rows ?? []).map((r) => [r.sectionIndex, sectionFillFor(r)]));
 
   const projects = await query<{
     name: string;
@@ -123,12 +107,8 @@ export async function buildProjectDraftDocx(ctx: ToolContext, projectId: string)
     logoPngBuffer: logoBuffer,
   };
 
-  const ghgReductions = project.crediting_start && project.crediting_end
-    ? await getGhgReductionRows(query, projectId, toUtcDateOnly(project.crediting_start), toUtcDateOnly(project.crediting_end))
-    : null;
-
   const { loadPddForm } = await import("./formData");
-  const { values: formValues } = await loadPddForm(query, projectId);
+  const { values: formValues, ghgNote } = await loadPddForm(query, projectId);
 
   const { loadPlacedImages } = await import("./images");
   const images = await loadPlacedImages(query, projectId, template.template_id);
@@ -137,7 +117,7 @@ export async function buildProjectDraftDocx(ctx: ToolContext, projectId: string)
     templateBuffer,
     sectionFills,
     coverPage,
-    ghgReductions,
+    ghgNote,
     formValues,
     images,
   );

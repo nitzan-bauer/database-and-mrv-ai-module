@@ -2821,6 +2821,47 @@
   ]
  },
  {
+  "id": "t74",
+  "sectionIndex": 81,
+  "kind": "list",
+  "fill": "system",
+  "columns": [
+   {
+    "label": "Vintage period start",
+    "hint": "DD-MMM-YYYYExample: 15-MAR-2025"
+   },
+   {
+    "label": "Vintage period end",
+    "hint": "DD-MMM-YYYYExample: 31-DEC-2025"
+   },
+   {
+    "label": "Estimated baseline emissions (tCO2e)",
+    "hint": "Example: 50 000"
+   },
+   {
+    "label": "Estimated project emissions (tCO2e)",
+    "hint": "Example: 30 000"
+   },
+   {
+    "label": "Estimated leakage emissions (tCO2e)",
+    "hint": "Example: 2500"
+   },
+   {
+    "label": "Estimated net reductions (tCO2e)",
+    "hint": "Example: 17 500"
+   },
+   {
+    "label": "Estimated net removals (tCO2e)",
+    "hint": "Example: 0"
+   },
+   {
+    "label": "Total estimated net reductions and removals (tCO2e)",
+    "hint": "Example: 17 500"
+   }
+  ],
+  "label": "Table: Vintage period start | Vintage period end | Estimated baseline emissions (tCO2e) | Estimated project emissions (tCO2e) | Estimated leakage emissions (tCO2e) | Estimated net reductions (tCO2e) | Estimated net removals (tCO2e) | Total estimated net reductions and removals (tCO2e)"
+ },
+ {
   "id": "t75",
   "sectionIndex": 81,
   "kind": "list",

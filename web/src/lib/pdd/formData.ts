@@ -1,11 +1,29 @@
 import "server-only";
 import GENERATED_FIELDS from "./formFields.generated.json";
 import type { FormField } from "./formXml";
-import { autoFormValues, effectiveValues, type FormFacts, type SavedValue } from "./formModel";
+import {
+  autoFormValues,
+  effectiveValues,
+  ghgTableNote,
+  isEmptyValue,
+  REFERENCES_FIELD_ID,
+  type SavedValue,
+} from "./formModel";
 import { listFormValues, type QueryFn } from "./structuredFields";
-import { getGhgReductionRows } from "./ghgReductionEstimates";
+import { getGhgReductionRows, type GhgReductionRow } from "./ghgReductionEstimates";
 
-export const FORM_FIELDS = GENERATED_FIELDS as FormField[];
+const TEMPLATE_FIELDS = GENERATED_FIELDS as FormField[];
+
+// The template has no place for a reference list, so it is entered with the spare appendix, at the end of the document.
+const REFERENCES_FIELD: FormField = {
+  id: REFERENCES_FIELD_ID,
+  sectionIndex: Math.max(...TEMPLATE_FIELDS.map((f) => f.sectionIndex)),
+  kind: "text",
+  fill: "person",
+  label: "References — one per line. Printed at the end of the document, as its last appendix.",
+};
+
+export const FORM_FIELDS: FormField[] = [...TEMPLATE_FIELDS, REFERENCES_FIELD];
 
 export const FIELDS_BY_SECTION: Record<number, FormField[]> = FORM_FIELDS.reduce(
   (bySection, field) => {
@@ -34,6 +52,8 @@ export interface PddForm {
   auto: Record<string, string>;
   /** What the document gets. */
   values: Record<string, string>;
+  /** The note under section 4.5.2's first table; null when that table is empty. */
+  ghgNote: string | null;
 }
 
 /** One project's table and checkbox values: what is saved, what system data supplies, and the result. */
@@ -55,12 +75,14 @@ export async function loadPddForm(query: QueryFn, projectId: string): Promise<Pd
     contact_phone: string;
   }>(`SELECT legal_name, address, contact_name, contact_title, contact_email, contact_phone FROM mrv.org_profile LIMIT 1`);
 
-  let ghg: FormFacts["ghg"] = [];
+  let ghg: GhgReductionRow[] = [];
   if (project?.crediting_start && project.crediting_end) {
     const utc = (v: string | Date) => new Date(Date.UTC(...parts(v)));
     ghg = await getGhgReductionRows(query, projectId, utc(project.crediting_start), utc(project.crediting_end));
   }
 
+  const saved = await listFormValues(query, projectId);
+  const afterBuffer = saved.get("t75")?.value;
   const auto = autoFormValues({
     methodology: project?.methodology ?? null,
     projectStartDisplay: display(project?.project_start_date ?? project?.crediting_start ?? null),
@@ -77,7 +99,15 @@ export async function loadPddForm(query: QueryFn, projectId: string): Promise<Pd
         }
       : null,
     ghg,
+    afterBuffer,
   });
-  const saved = await listFormValues(query, projectId);
-  return { saved, auto, values: effectiveValues(FORM_FIELDS, saved, auto) };
+  const values = effectiveValues(FORM_FIELDS, saved, auto);
+  const beforeBuffer = FORM_FIELDS.find((f) => f.id === "t74")!;
+  const fromEstimates = !afterBuffer && !saved.get("t74")?.value;
+  return {
+    saved,
+    auto,
+    values,
+    ghgNote: isEmptyValue(beforeBuffer, values.t74) ? null : ghgTableNote(fromEstimates ? ghg : null),
+  };
 }
