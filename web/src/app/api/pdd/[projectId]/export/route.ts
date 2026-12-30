@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/auth";
 import { buildProjectDraftDocx } from "@/lib/pdd/exportProjectDocx";
+import { signedInActor } from "@/lib/signedInActor";
 
 export const runtime = "nodejs";
 
@@ -12,11 +12,12 @@ export const runtime = "nodejs";
  */
 export async function GET(_req: Request, { params }: { params: Promise<{ projectId: string }> }) {
   try {
+    const actor = await signedInActor();
+    if (!actor) return new NextResponse("Sign in to download the PDD.", { status: 401, headers: { "Content-Type": "text/plain" } });
     const { projectId } = await params;
-    const session = await auth().catch(() => null);
 
     const result = await buildProjectDraftDocx(
-      { actor: session?.user?.email ?? "unknown", actorKind: "human" },
+      { actor, actorKind: "human" },
       decodeURIComponent(projectId),
     );
 
