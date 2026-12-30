@@ -31,10 +31,19 @@ test("Rebeka fills what is hers, unknown to the system and not yet attempted", (
   assert.deepEqual(fieldsNeedingFill(fields, saved, {}, open, null), [gate]);
 });
 
-test("a newer answer or note makes her fill again; approval stops her", () => {
+test("a newer answer reopens only the cells she left empty", () => {
+  const answer = new Date("2026-11-30T09:30:00Z");
+  const at = "2026-11-30T09:00:00Z";
+  const saved = new Map([
+    [date.id, rebeka("01-Jan-2027", at)],
+    [gate.id, rebeka(null, at)],
+  ]);
+  assert.deepEqual(fieldsNeedingFill([date, gate], saved, {}, open, answer), [gate]);
+});
+
+test("a note makes her fill again; approval stops her", () => {
   const saved = new Map([[date.id, rebeka("01-Jan-2027", "2026-11-30T09:00:00Z")]]);
   assert.deepEqual(fieldsNeedingFill([date], saved, {}, open, null), []);
-  assert.deepEqual(fieldsNeedingFill([date], saved, {}, open, new Date("2026-11-30T09:30:00Z")), [date]);
   assert.deepEqual(fieldsNeedingFill([date], saved, {}, { ...open, reviewComment: "fix the date" }, null), [date]);
   assert.deepEqual(fieldsNeedingFill([date], new Map(), {}, { ...open, devApproved: true }, null), []);
 });

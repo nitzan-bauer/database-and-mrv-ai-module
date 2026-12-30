@@ -173,8 +173,9 @@ export function missingFields(fields: FormField[], values: Record<string, string
 
 /**
  * Which of a section's fields Rebeka should fill now: hers to fill, not known from system data, and either never
- * attempted or attempted before something she should react to — a newer questionnaire answer, or a note on the
- * section. A value a person saved is never listed.
+ * attempted or attempted before something she should react to. A newer questionnaire answer may fill a cell she had
+ * to leave empty; it does not reopen a filled one, which someone may have read and accepted as it is. Only a note on
+ * the section does that. A value a person saved is never listed.
  */
 export function fieldsNeedingFill(
   fields: FormField[],
@@ -191,7 +192,7 @@ export function fieldsNeedingFill(
     const s = saved.get(f.id);
     if (!s) return true;
     if (s.by !== FORM_AGENT) return false;
-    if (latestAnswerAt && time(s.at) < latestAnswerAt.getTime()) return true;
+    if (!s.value?.trim() && latestAnswerAt && time(s.at) < latestAnswerAt.getTime()) return true;
     return Boolean(section.reviewComment?.trim()) && time(s.at) < time(section.updatedAt);
   });
 }

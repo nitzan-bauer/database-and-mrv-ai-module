@@ -10,7 +10,7 @@ import { saveAgentFieldValue } from "../pdd/structuredFields";
 
 export interface FillPddFormsResult {
   projectId: string;
-  /** Fields that now hold a value, and fields she had no source for — in the groups handled by this call. */
+  /** Fields she gave a value, and fields still empty because she had no source — in the groups handled by this call. */
   filled: number;
   empty: number;
   groupsDone: number;
@@ -130,7 +130,7 @@ export async function fillPddForms(
       for (const a of answers) {
         await saveAgentFieldValue(query, { statusId: row.statusId, fieldKey: a.id, fieldValue: a.value, agent: FORM_AGENT });
         if (a.value) filled++;
-        else empty++;
+        else if (!form.saved.get(a.id)?.value?.trim()) empty++;
       }
       groupsDone++;
     } catch (e) {
